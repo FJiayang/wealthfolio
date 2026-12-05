@@ -13,8 +13,6 @@ use wealthfolio_core::errors::{AGENT_SCOPE_DEPENDENCY, AGENT_SCOPE_UNKNOWN};
 /// A single granted or required permission scope.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AgentScope {
-    TradeInstructionsRead,
-    TradeInstructionsWrite,
     AccountsRead,
     HoldingsRead,
     PerformanceRead,
@@ -41,8 +39,6 @@ impl AgentScope {
     /// Every scope, in stable display order (read scopes first, then the
     /// draft/write/suggest scopes).
     pub const ALL: &'static [AgentScope] = &[
-        AgentScope::TradeInstructionsRead,
-        AgentScope::TradeInstructionsWrite,
         AgentScope::AccountsRead,
         AgentScope::HoldingsRead,
         AgentScope::PerformanceRead,
@@ -69,7 +65,6 @@ impl AgentScope {
     /// separate from [`AgentScope::ALL`] so adding a write scope never
     /// silently widens read-only tokens.
     pub const READ_SCOPES: &'static [AgentScope] = &[
-        AgentScope::TradeInstructionsRead,
         AgentScope::AccountsRead,
         AgentScope::HoldingsRead,
         AgentScope::PerformanceRead,
@@ -84,8 +79,6 @@ impl AgentScope {
     /// Canonical wire format, e.g. `"accounts:read"`.
     pub fn as_str(&self) -> &'static str {
         match self {
-            AgentScope::TradeInstructionsRead => "trade-instructions:read",
-            AgentScope::TradeInstructionsWrite => "trade-instructions:write",
             AgentScope::AccountsRead => "accounts:read",
             AgentScope::HoldingsRead => "holdings:read",
             AgentScope::PerformanceRead => "performance:read",
@@ -113,10 +106,6 @@ impl AgentScope {
     /// callers decide whether unknown means "ignore" (forward compat for
     /// tokens minted by a newer version) or "reject".
     pub fn parse(s: &str) -> Option<Self> {
-        // Existing creation grants become the unified instruction write permission.
-        if s == "trade-instructions:create" {
-            return Some(Self::TradeInstructionsWrite);
-        }
         Self::ALL.iter().copied().find(|scope| scope.as_str() == s)
     }
 }
@@ -229,18 +218,6 @@ impl AgentScopeSet {
     /// granted scope is missing a prerequisite: committing requires the
     /// matching draft/suggest scope, and quote writes require holdings reads.
     pub fn dependency_error(&self) -> Option<String> {
-        if self.contains(AgentScope::TradeInstructionsWrite) {
-            for required in [
-                AgentScope::TradeInstructionsRead,
-                AgentScope::AccountsRead,
-                AgentScope::AssetsWrite,
-                AgentScope::FinancialPlanningRead,
-            ] {
-                if !self.contains(required) {
-                    return Some(format!("trade-instructions:write requires {}", required));
-                }
-            }
-        }
         if self.contains(AgentScope::ActivitiesWrite) && !self.contains(AgentScope::ActivitiesDraft)
         {
             return Some(
@@ -429,45 +406,20 @@ mod tests {
 mod request_validation_tests {
     use super::*;
     #[test]
-    fn instruction_write_is_unified_and_supports_existing_creation_grants() {
-        assert!(!AgentScopeSet::read_only().contains(AgentScope::TradeInstructionsWrite));
-        assert_eq!(
-            AgentScope::parse("trade-instructions:create"),
-            Some(AgentScope::TradeInstructionsWrite)
-        );
-        assert!(validate_requested_scopes(&["trade-instructions:write".into()]).is_err());
-        let scopes = [
+    fn retired_instruction_scopes_are_ignored_for_existing_tokens_and_rejected_for_new_grants() {
+        let retired = [
+            "trade-instructions:read",
             "trade-instructions:write",
-            "trade-instructions:read",
-            "accounts:read",
-            "assets:write",
-            "financial-planning:read",
-        ];
-        assert!(validate_requested_scopes(&scopes.map(str::to_string)).is_ok());
-        for missing in [
-            "trade-instructions:read",
-            "accounts:read",
-            "assets:write",
-            "financial-planning:read",
-        ] {
-            let incomplete = scopes
-                .iter()
-                .filter(|scope| **scope != missing)
-                .map(|scope| scope.to_string())
-                .collect::<Vec<_>>();
-            assert!(validate_requested_scopes(&incomplete).is_err());
-        }
-        let legacy = [
             "trade-instructions:create",
-            "trade-instructions:read",
-            "accounts:read",
-            "assets:write",
-            "financial-planning:read",
-        ]
-        .map(str::to_string);
-        let canonical = validate_requested_scopes(&legacy).unwrap();
-        assert!(canonical.contains(&"trade-instructions:write".to_string()));
-        assert!(!canonical.contains(&"trade-instructions:create".to_string()));
+        ];
+        assert_eq!(AgentScopeSet::from_strs(retired), AgentScopeSet::new());
+        assert_eq!(
+            AgentScopeSet::from_strs(retired.into_iter().chain(["accounts:read"])),
+            AgentScopeSet::from_strs(["accounts:read"])
+        );
+        for scope in retired {
+            assert!(validate_requested_scopes(&["accounts:read".into(), scope.into()]).is_err());
+        }
     }
     #[test]
     fn token_permission_edits_validate_the_complete_replacement() {

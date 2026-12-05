@@ -793,6 +793,77 @@ mod tests {
     }
 
     #[test]
+    fn restores_older_backup_and_drops_only_trade_instructions() {
+        use diesel::migration::MigrationSource;
+        use diesel_migrations::{EmbeddedMigrations, MigrationHarness};
+
+        let dir = tempfile::tempdir().unwrap();
+        let source = seeded(dir.path(), false);
+        let original = source.connect_rusqlite().unwrap();
+        let has_instructions = |conn: &Connection| {
+            conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='trade_instructions')",
+                [],
+                |row| row.get::<_, bool>(0),
+            )
+            .unwrap()
+        };
+        assert!(!has_instructions(&original));
+        let removal = <EmbeddedMigrations as MigrationSource<diesel::sqlite::Sqlite>>::migrations(
+            &super::super::MIGRATIONS,
+        )
+        .unwrap()
+        .into_iter()
+        .find(|migration| migration.name().version().to_string() == "20261205000001")
+        .unwrap();
+        source
+            .connect()
+            .unwrap()
+            .revert_migration(&*removal)
+            .unwrap();
+        assert!(table_rows(&original, "trade_instructions").is_empty());
+        original
+            .execute_batch(
+                "INSERT INTO goals(id,title,target_amount) VALUES ('goal','Goal',100);
+                 INSERT INTO accounts(id,name,currency) VALUES ('account','Account','USD');
+                 INSERT INTO assets(id,kind,quote_mode,quote_ccy)
+                     VALUES ('asset','INVESTMENT','MANUAL','USD');
+                 INSERT INTO activities(id,account_id,asset_id,activity_type,activity_date,currency,created_at,updated_at)
+                     VALUES ('activity','account','asset','BUY','2026-01-01','USD','now','now');
+                 INSERT INTO trade_instructions(
+                     id,request_id,request_hash,account_id,account_name,side,amount,amount_currency,status,source,created_at,updated_at,version,goal_id
+                 ) VALUES ('instruction','request','hash','account','Account','DEPOSIT','10','USD','PENDING','UI','now','now',1,'goal');",
+            )
+            .unwrap();
+
+        let backup = export(&source, dir.path(), None).unwrap();
+        let prepared = prepare_import(&backup.path, dir.path(), None, None).unwrap();
+        let restored = prepared.access.connect_rusqlite().unwrap();
+        assert!(!has_instructions(&restored));
+        assert_eq!(table_rows(&original, "trade_instructions").len(), 1);
+        for table in ["goals", "accounts", "assets", "activities"] {
+            assert_eq!(table_rows(&restored, table), table_rows(&original, table));
+        }
+
+        source.run_migrations().unwrap();
+        assert!(!has_instructions(&original));
+        source
+            .connect()
+            .unwrap()
+            .revert_migration(&*removal)
+            .unwrap();
+        assert!(table_rows(&original, "trade_instructions").is_empty());
+        let indexes: i64 = original
+            .query_row(
+                "SELECT count(*) FROM sqlite_master WHERE type='index' AND name LIKE 'trade_instructions_%'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(indexes, 3);
+    }
+
+    #[test]
     fn backups_preserve_configuration_and_grants_and_only_reset_restore_sync_state() {
         let dir = tempfile::tempdir().unwrap();
         let source = seeded(dir.path(), false);

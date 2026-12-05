@@ -38,18 +38,18 @@ pub(crate) mod tests {
 
     // --- Mock AccountService ---
     #[derive(Clone)]
-    pub(crate) struct MockAccountService {
+    struct MockAccountService {
         accounts: Arc<Mutex<Vec<Account>>>,
     }
 
     impl MockAccountService {
-        pub(crate) fn new() -> Self {
+        fn new() -> Self {
             Self {
                 accounts: Arc::new(Mutex::new(Vec::new())),
             }
         }
 
-        pub(crate) fn add_account(&self, account: Account) {
+        fn add_account(&self, account: Account) {
             self.accounts.lock().unwrap().push(account);
         }
     }
@@ -120,7 +120,7 @@ pub(crate) mod tests {
 
     // --- Mock AssetService ---
     #[derive(Clone)]
-    pub(crate) struct MockAssetService {
+    struct MockAssetService {
         assets: Arc<Mutex<Vec<Asset>>>,
         get_asset_by_id_error: Arc<Mutex<Option<String>>>,
         get_assets_error: Arc<Mutex<Option<String>>>,
@@ -129,7 +129,7 @@ pub(crate) mod tests {
     }
 
     impl MockAssetService {
-        pub(crate) fn new() -> Self {
+        fn new() -> Self {
             Self {
                 assets: Arc::new(Mutex::new(Vec::new())),
                 get_asset_by_id_error: Arc::new(Mutex::new(None)),
@@ -139,7 +139,7 @@ pub(crate) mod tests {
             }
         }
 
-        pub(crate) fn add_asset(&self, asset: Asset) {
+        fn add_asset(&self, asset: Asset) {
             self.assets.lock().unwrap().push(asset);
         }
 
@@ -2017,7 +2017,7 @@ pub(crate) mod tests {
         }
     }
     // Helper to create a test account
-    pub(crate) fn create_test_account(id: &str, currency: &str) -> Account {
+    fn create_test_account(id: &str, currency: &str) -> Account {
         Account {
             id: id.to_string(),
             name: format!("Test Account {}", id),
@@ -2039,7 +2039,7 @@ pub(crate) mod tests {
     }
 
     // Helper to create a test asset
-    pub(crate) fn create_test_asset(id: &str, currency: &str) -> Asset {
+    fn create_test_asset(id: &str, currency: &str) -> Asset {
         Asset {
             id: id.to_string(),
             display_code: Some(id.to_string()),

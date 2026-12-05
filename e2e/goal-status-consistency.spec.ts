@@ -63,13 +63,20 @@ test("saved goal health reaches a mounted list and agrees with detail in both di
     expect((await plan(0)).ok()).toBeTruthy();
     await expect(card.getByText("Off track", { exact: true })).toBeVisible();
     for (const dir of ["ltr", "rtl"]) {
+      await page.setViewportSize({ width: dir === "rtl" ? 390 : 1280, height: 900 });
       await gotoAppPath(page, `/goals/${goal.id}?dir=${dir}`);
       await expect(page.getByText("Off track", { exact: true }).first()).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("dir", dir);
+      await expect(page.getByTestId("goal-trade-instructions")).toHaveCount(0);
     }
     const overview = await page.request.get(`${api}/goals/${goal.id}/save-up/overview`, {
       headers,
     });
+    const removedEndpoint = await page.request.post(`${api}/trade-instructions/list`, {
+      headers,
+      data: { goalId: goal.id },
+    });
+    expect(removedEndpoint.status()).toBe(404);
     const saved = await page.request.get(`${api}/goals/${goal.id}`, { headers });
     expect((await saved.json()).statusHealth).toBe((await overview.json()).health);
     const current = await (await page.request.get(`${api}/goals/${goal.id}`, { headers })).json();

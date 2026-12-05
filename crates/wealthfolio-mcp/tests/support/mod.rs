@@ -46,12 +46,6 @@ impl AgentEnvironment for TaxonomyEnv {
         unimplemented!("TaxonomyEnv")
     }
 
-    fn trade_instruction_service(
-        &self,
-    ) -> Arc<dyn wealthfolio_core::trade_instructions::TradeInstructionServiceTrait> {
-        unimplemented!("TaxonomyEnv")
-    }
-
     fn budget_service(&self) -> Arc<dyn wealthfolio_spending::budget::BudgetServiceTrait> {
         unimplemented!("TaxonomyEnv")
     }

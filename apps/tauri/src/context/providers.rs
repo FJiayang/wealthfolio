@@ -717,20 +717,6 @@ async fn build_context(
             .with_fx(fx_service.clone()),
     );
 
-    let trade_instruction_service = Arc::new(
-        wealthfolio_core::trade_instructions::TradeInstructionService::new(
-            Arc::new(
-                wealthfolio_storage_sqlite::trade_instructions::TradeInstructionRepository::new(
-                    pool.clone(),
-                    writer.clone(),
-                ),
-            ),
-            account_service.clone(),
-            asset_service.clone(),
-            goal_service.clone(),
-        ),
-    );
-
     // Create AI environment and chat service
     let portfolio_job_binding = super::ai_environment::PortfolioJobBinding::default();
     let ai_environment = Arc::new(TauriAiEnvironment::new(
@@ -741,7 +727,6 @@ async fn build_context(
         holdings_service.clone(),
         valuation_service.clone(),
         goal_service.clone(),
-        trade_instruction_service.clone(),
         settings_service.clone(),
         secret_store.clone(),
         ai_chat_repository,
@@ -874,7 +859,6 @@ async fn build_context(
             activity_service,
             asset_service,
             goal_service,
-            trade_instruction_service,
             quote_service,
             limits_service,
             fx_service,

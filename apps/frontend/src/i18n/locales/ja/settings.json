@@ -1513,18 +1513,6 @@
       "market_data_read": {
         "label": "相場と為替レートの参照",
         "description": "相場と為替レートの参照"
-      },
-      "trade_instructions_read": {
-        "label": "取引指示を読む",
-        "description": "取引指示を読む"
-      },
-      "trade_instructions_create": {
-        "label": "取引指示を作成する",
-        "description": "取引指示を作成する"
-      },
-      "trade_instructions_write": {
-        "label": "取引指示を管理",
-        "description": "取引指示の作成、編集、開始、完了、取消、完了時刻の訂正、完全削除を行います。"
       }
     },
     "preset": {

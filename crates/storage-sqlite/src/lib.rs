@@ -65,5 +65,3 @@ pub use wealthfolio_core::errors::{DatabaseError, Error, Result};
 
 // Re-export SQLite utilities
 pub use utils::{chunk_for_sqlite, SQLITE_MAX_PARAMS_CHUNK};
-
-pub mod trade_instructions;
