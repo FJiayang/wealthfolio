@@ -15,6 +15,3 @@ pub use goals_service::{
     summary_refresh_error_kind, validate_retirement_plan, GoalService, GoalValuationServices,
 };
 pub use goals_traits::{GoalRepositoryTrait, GoalServiceTrait};
-
-#[cfg(test)]
-pub(crate) use goals_service::tests::MockGoalRepository;

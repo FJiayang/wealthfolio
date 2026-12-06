@@ -76,7 +76,8 @@ test("saved goal health reaches a mounted list and agrees with detail in both di
       headers,
       data: { goalId: goal.id },
     });
-    expect(removedEndpoint.status()).toBe(404);
+    // The web server's static fallback rejects POST requests for unregistered routes.
+    expect(removedEndpoint.status()).toBe(405);
     const saved = await page.request.get(`${api}/goals/${goal.id}`, { headers });
     expect((await saved.json()).statusHealth).toBe((await overview.json()).health);
     const current = await (await page.request.get(`${api}/goals/${goal.id}`, { headers })).json();

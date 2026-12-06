@@ -50,12 +50,15 @@ test("tapping a return tile's value on mobile opens its explanation", async ({ p
   await expect(trigger).toBeVisible({ timeout: 30_000 });
   const value = trigger.locator("xpath=..").locator("number-flow-react").first();
   await expect(value).toBeVisible({ timeout: 60_000 });
-  await expect(async () => {
-    await value.scrollIntoViewIfNeeded({ timeout: 2_000 });
-  }).toPass({ timeout: 15_000 });
-
-  const box = await value.boundingBox();
-  if (!box) throw new Error("The tile's value has no box");
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  // Keep the click over the value when the page scrolls. Playwright also checks
+  // that the overlay actually receives pointer events at this point.
+  const position = await trigger.evaluate((button) => {
+    const value = button.parentElement?.querySelector("number-flow-react");
+    if (!value) throw new Error("The tile has no animated value");
+    const tile = button.getBoundingClientRect();
+    const box = value.getBoundingClientRect();
+    return { x: box.left - tile.left + box.width / 2, y: box.top - tile.top + box.height / 2 };
+  });
+  await trigger.click({ position });
   await expect(page.getByRole("dialog")).toBeVisible();
 });
