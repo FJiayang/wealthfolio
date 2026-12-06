@@ -1513,18 +1513,6 @@
       "market_data_read": {
         "label": "시세와 환율 조회",
         "description": "시세와 환율 조회"
-      },
-      "trade_instructions_read": {
-        "label": "거래 지시 읽기",
-        "description": "거래 지시 읽기"
-      },
-      "trade_instructions_create": {
-        "label": "거래 지시 생성",
-        "description": "거래 지시 생성"
-      },
-      "trade_instructions_write": {
-        "label": "거래 지시 관리",
-        "description": "거래 지시를 생성, 편집, 시작, 완료, 취소하고 완료 시간을 수정하거나 영구 삭제합니다."
       }
     },
     "preset": {

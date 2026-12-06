@@ -153,77 +153,6 @@ grant Spending access. Saving a rule never reruns historical activities. Both
 tools remain MCP-only, and the fork's argument/error audit redaction is retained
 without changing their business results.
 
-## Trade instructions
-
-The MCP catalog exposes `list_trade_instructions`, `get_trade_instruction`,
-`create_trade_instruction`, `update_trade_instruction`,
-`start_trade_instruction`, `complete_trade_instruction`,
-`cancel_trade_instruction`, `correct_trade_instruction_completion_time`, and
-`delete_trade_instruction`. Reads require `trade-instructions:read`. All
-mutations share the single `trade-instructions:write` permission, whose
-prerequisites are `trade-instructions:read`, `accounts:read`, `assets:write`,
-and `financial-planning:read`. Existing `trade-instructions:create` grants are
-accepted as an alias for the unified write permission; persisted tokens need no
-migration. New grants use the canonical write name. Read-only tokens remain
-read-only. These tools are MCP-only and redact arguments from audit logs.
-
-UI and MCP use the same service: content edits require PENDING status, all
-mutations check the version read from the record, and deletion is permanent for
-any status. Updates replace the full editable content; omitted optional fields
-are cleared. Completion notes are optional; cancellation notes are required.
-Completion records a report, not broker verification or an actual broker order.
-MCP completion defaults to server time when omitted; the UI pre-fills current
-time and uses server time when cleared. Completion time correction preserves the
-original system closure time. Creation retains its request-UUID retry key;
-permanent deletion removes that key along with the instruction.
-
-Architecture impact: instructions use their own SQLite table and existing
-writer, without device-sync outbox entries, Activity writes, manual quote
-writes, or ActivitiesChanged events. Asset identification/creation shares the
-manual-entry resolver and preserves its provider policy. An asset created before
-an instruction write failure remains registered and can be reused on retry.
-Existing activity entry still owns transaction arithmetic, quote-from-activity
-writes, and FX setup.
-
-Validation: trade-instruction core/storage/tool tests, existing
-activity-resolution regressions, adapter parity tests, and
-`e2e/35-trade-instructions.spec.ts` (with `WF_MCP_ENABLED=true`) cover
-persistence, permissions, completion correction and UI/MCP operation including
-RTL. Instructions are not a multi-user approval or broker order system and are
-not replicated to paired devices.
-
-Trade instructions have no top-level navigation or standalone page. Each goal's
-detail page contains its own paginated list. The UI supplies the current goal
-ID; MCP creation requires `goalId`, and the shared service verifies it before
-asset resolution. `notes` is optional in both entry points; the separate
-`rationale` field has been removed. The creation sheet reuses the activity type
-picker and form sections for BUY, SELL, TRANSFER, DEPOSIT, WITHDRAWAL and
-CONVERSION. Cash instructions have no asset. Internal transfers use accountId
-for the source and transfer.toAccountId for the destination; external transfers
-use accountId for the local account and transfer.direction for in/out. Cash
-transfers include both currencies, with an optional destination amount;
-same-currency amounts must match. Securities transfers use quantity, with
-optional unitPrice/costCurrency only for external transfers in. Conversion uses
-asset/quantity for the outgoing investment and conversion.toAsset/toQuantity for
-the incoming investment. Incoming amounts, units and cost may remain unknown,
-including at completion. Instructions do not check current balances or holdings.
-
-The existing side filter remains supported; sides filters multiple operation
-types, and callers cannot send both. Account filtering matches either end of an
-internal transfer without duplicate results. Edits replace all editable content
-and clear omitted details when changing type. Cash operations skip asset
-resolution; asset-backed operations retain the existing manual resolver and
-provider policy. The new migration preserves every legacy instruction column and
-creation hash, makes asset snapshots nullable and adds typed transfer and
-conversion JSON details. It uses the existing SQLite writer and migration backup
-path without activities, quotes, sync outbox entries or portfolio recalculation.
-
-Architecture impact: the goal is a required parent. Deleting a goal cascades to
-its local instructions; instructions still do not affect goal valuations or
-bookkeeping. The pre-release migration rebuilds the experimental instruction
-table, intentionally discarding the earlier records without goal associations.
-No legacy association UI or migration backfill is provided.
-
 ## Upstream spending read contracts
 
 `spending_reads.rs` supplies `get_spending_report`, `get_spending_insight`,
@@ -263,6 +192,10 @@ Removed names are absent from discovery and return unknown-tool errors; there
 are no aliases or permission remaps. Existing tokens keep their stored grants.
 Callers that previously used classification permissions for Spending must
 explicitly obtain Spending permissions.
+
+The fork's trade instruction tools and permissions have been retired. Existing
+tokens retain their other grants. The database upgrade deletes instruction
+records while preserving goals, assets, and activities.
 
 | Removed fork tool(s)                                                                                                                                      | Upstream replacement                                                                                        |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |

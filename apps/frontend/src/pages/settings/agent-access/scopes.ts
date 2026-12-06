@@ -6,8 +6,6 @@
 import type { TFunction } from "i18next";
 
 export type ScopeKey =
-  | "trade-instructions:read"
-  | "trade-instructions:write"
   | "accounts:read"
   | "holdings:read"
   | "performance:read"
@@ -40,16 +38,6 @@ export interface ScopeMeta {
 
 /** Available scopes; only read scopes are selected by default. */
 export const SCOPES: ScopeMeta[] = [
-  {
-    key: "trade-instructions:read",
-    i18n: "trade_instructions_read",
-    group: "read",
-  },
-  {
-    key: "trade-instructions:write",
-    i18n: "trade_instructions_write",
-    group: "write",
-  },
   { key: "assets:write", i18n: "assets_write", group: "write" },
   {
     key: "financial-planning:write",
@@ -138,21 +126,27 @@ export const SCOPE_PRESETS: ScopePreset[] = [
   },
 ];
 
+const RETIRED_SCOPES = new Set([
+  "trade-instructions:read",
+  "trade-instructions:write",
+  "trade-instructions:create",
+]);
+
+export function visibleTokenScopes(scopes: string[]): string[] {
+  return scopes.filter((scope) => !RETIRED_SCOPES.has(scope));
+}
+
 const SCOPE_I18N = new Map(SCOPES.map((scope) => [scope.key, scope.i18n]));
 
 /** Human label for a scope key; falls back to the raw key for unknown scopes. */
 export function scopeLabel(t: TFunction, key: string): string {
-  const suffix = SCOPE_I18N.get(
-    (key === "trade-instructions:create" ? "trade-instructions:write" : key) as ScopeKey,
-  );
+  const suffix = SCOPE_I18N.get(key as ScopeKey);
   return suffix ? t(`settings:agentAccess.scope.${suffix}.label`) : key;
 }
 
 /** Human description for a scope key; falls back to the raw key for unknown scopes. */
 export function scopeDescription(t: TFunction, key: string): string {
-  const suffix = SCOPE_I18N.get(
-    (key === "trade-instructions:create" ? "trade-instructions:write" : key) as ScopeKey,
-  );
+  const suffix = SCOPE_I18N.get(key as ScopeKey);
   return suffix ? t(`settings:agentAccess.scope.${suffix}.description`) : key;
 }
 
@@ -166,13 +160,6 @@ export function presetLabel(t: TFunction, preset: ScopePreset): string {
  */
 export function applyScopeDependencies(scopes: Iterable<string>): ScopeKey[] {
   const set = new Set<string>(scopes);
-  if (set.delete("trade-instructions:create")) set.add("trade-instructions:write");
-  if (set.has("trade-instructions:write")) {
-    set.add("trade-instructions:read");
-    set.add("financial-planning:read");
-    set.add("accounts:read");
-    set.add("assets:write");
-  }
   if (set.has("activities:write")) {
     set.add("activities:draft");
   }

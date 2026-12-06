@@ -1,5 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { applyScopeDependencies, matchPreset, SCOPES, READ_SCOPES, SCOPE_PRESETS } from "./scopes";
+import {
+  applyScopeDependencies,
+  matchPreset,
+  SCOPES,
+  READ_SCOPES,
+  SCOPE_PRESETS,
+  visibleTokenScopes,
+} from "./scopes";
+
+it("hides retired scopes without granting replacements", () => {
+  const retired = [
+    "trade-instructions:read",
+    "trade-instructions:write",
+    "trade-instructions:create",
+  ];
+  expect(visibleTokenScopes(retired)).toEqual([]);
+  expect(applyScopeDependencies(retired)).toEqual([]);
+  expect(visibleTokenScopes([...retired, "accounts:read"])).toEqual(["accounts:read"]);
+});
 
 describe("Spending permission composition", () => {
   it("keeps fork permissions explicit and scope metadata unique", () => {
@@ -10,8 +28,6 @@ describe("Spending permission composition", () => {
       "holdings:write",
       "financial-planning:write",
       "market-data:read",
-      "trade-instructions:read",
-      "trade-instructions:write",
     ] as const) {
       expect(SCOPES.some((scope) => scope.key === key)).toBe(true);
     }

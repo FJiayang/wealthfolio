@@ -1489,18 +1489,6 @@
       "market_data_read": {
         "label": "Read market data and exchange rates",
         "description": "Read market data and exchange rates"
-      },
-      "trade_instructions_read": {
-        "label": "Read trade instructions",
-        "description": "Read trade instructions"
-      },
-      "trade_instructions_create": {
-        "label": "Create trade instructions",
-        "description": "Create trade instructions"
-      },
-      "trade_instructions_write": {
-        "label": "Manage trade instructions",
-        "description": "Create, edit, start, complete, cancel, correct completion time and permanently delete trade instructions."
       }
     },
     "preset": {

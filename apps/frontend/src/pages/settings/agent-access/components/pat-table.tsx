@@ -34,7 +34,7 @@ import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAccessTokens } from "../hooks/use-access-tokens";
-import { matchPreset, presetLabel, scopeLabel } from "../scopes";
+import { matchPreset, presetLabel, scopeLabel, visibleTokenScopes } from "../scopes";
 import { PatEditDialog } from "./pat-edit-dialog";
 import { PatCreateDialog } from "./pat-create-dialog";
 
@@ -187,7 +187,7 @@ export function PatTable({ serverUrl }: { serverUrl?: string } = {}) {
                     </p>
                   </div>
                   <div className="col-span-2 flex flex-wrap items-center justify-end gap-3 sm:col-span-1">
-                    <ScopeBadge scopes={token.scopes} />
+                    <ScopeBadge scopes={visibleTokenScopes(token.scopes)} />
                     <Button variant="outline" size="sm" onClick={() => setEditing(token)}>
                       {t("settings:agentAccess.edit_permissions")}
                     </Button>

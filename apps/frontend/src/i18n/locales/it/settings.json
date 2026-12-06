@@ -1570,18 +1570,6 @@
       "market_data_read": {
         "label": "Consultare quotazioni e tassi di cambio",
         "description": "Consultare quotazioni e tassi di cambio"
-      },
-      "trade_instructions_read": {
-        "label": "Leggere istruzioni di negoziazione",
-        "description": "Leggere istruzioni di negoziazione"
-      },
-      "trade_instructions_create": {
-        "label": "Creare istruzioni di negoziazione",
-        "description": "Creare istruzioni di negoziazione"
-      },
-      "trade_instructions_write": {
-        "label": "Gestisci istruzioni di negoziazione",
-        "description": "Crea, modifica, avvia, completa, annulla, correggi la data di completamento ed elimina definitivamente le istruzioni di negoziazione."
       }
     },
     "preset": {

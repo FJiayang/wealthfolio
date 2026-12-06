@@ -1,5 +1,11 @@
 import { expect, test, type Locator, type Page } from "./fixtures";
-import { BASE_URL, completeOnboardingIfNeeded, gotoAppPath } from "./helpers";
+import {
+  BASE_URL,
+  completeOnboardingIfNeeded,
+  gotoAppPath,
+  trackPortfolioUpdates,
+  waitForPortfolioUpdates,
+} from "./helpers";
 
 const api = `${BASE_URL}/api/v1`;
 
@@ -168,7 +174,10 @@ test.describe("period rows inside swipe pages", () => {
     await page.setViewportSize({ width: 360, height: 800 });
     await completeOnboardingIfNeeded(page);
     await newAccount(page, `Dashboard swipe ${Date.now().toString(36)}`, "SECURITIES");
+    await trackPortfolioUpdates(page);
     await gotoAppPath(page, "/dashboard?tab=investments");
+    // The startup refresh can move the interval row while the gesture is being sent.
+    await waitForPortfolioUpdates(page);
     await expect(page.getByRole("button", { name: "1M", exact: true }).first()).toBeVisible();
     const { month, row } = await periodRowOnScreen(page);
 

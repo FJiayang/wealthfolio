@@ -20,14 +20,7 @@ interface PatEditDialogProps {
 
 export function PatEditDialog({ token, onClose, onSave, isSaving }: PatEditDialogProps) {
   const { t } = useTranslation();
-  const [selected, setSelected] = useState(
-    () =>
-      new Set(
-        token.scopes.map((scope) =>
-          scope === "trade-instructions:create" ? "trade-instructions:write" : scope,
-        ),
-      ),
-  );
+  const [selected, setSelected] = useState(() => new Set(token.scopes));
   const scopes = applyScopeDependencies(selected);
   const toggleScope = (key: ScopeKey) =>
     setSelected((previous) => {

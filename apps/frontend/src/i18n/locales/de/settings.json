@@ -1530,18 +1530,6 @@
       "market_data_read": {
         "label": "Kurse und Wechselkurse lesen",
         "description": "Kurse und Wechselkurse lesen"
-      },
-      "trade_instructions_read": {
-        "label": "Handelsanweisungen lesen",
-        "description": "Handelsanweisungen lesen"
-      },
-      "trade_instructions_create": {
-        "label": "Handelsanweisungen erstellen",
-        "description": "Handelsanweisungen erstellen"
-      },
-      "trade_instructions_write": {
-        "label": "Handelsanweisungen verwalten",
-        "description": "Handelsanweisungen erstellen, bearbeiten, starten, abschließen, abbrechen, Abschlusszeiten korrigieren und dauerhaft löschen."
       }
     },
     "preset": {

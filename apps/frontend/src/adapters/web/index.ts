@@ -579,5 +579,3 @@ export type {
   ProviderRequestPage,
   ProviderRequestQuery,
 } from "../shared/market-data";
-
-export * from "../shared/trade-instructions";

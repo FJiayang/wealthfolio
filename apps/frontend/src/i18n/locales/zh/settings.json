@@ -1513,18 +1513,6 @@
       "market_data_read": {
         "label": "查询行情和汇率",
         "description": "查询行情和汇率"
-      },
-      "trade_instructions_read": {
-        "label": "读取交易指令",
-        "description": "读取交易指令"
-      },
-      "trade_instructions_create": {
-        "label": "创建交易指令",
-        "description": "创建交易指令"
-      },
-      "trade_instructions_write": {
-        "label": "管理交易指令",
-        "description": "创建、编辑、开始、完成、取消、更正完成时间及永久删除交易指令。"
       }
     },
     "preset": {

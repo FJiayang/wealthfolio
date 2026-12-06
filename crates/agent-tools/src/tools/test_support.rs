@@ -9,7 +9,6 @@ macro_rules! unreachable_services {
         }
         $crate::tools::test_support::unreachable_services!(@each
             provider_request_service: wealthfolio_core::quotes::request_counts::ProviderRequestService,
-            trade_instruction_service: dyn wealthfolio_core::trade_instructions::TradeInstructionServiceTrait,
             allocation_target_service: dyn wealthfolio_core::portfolio::allocation_targets::AllocationTargetServiceTrait,
             drift_service: dyn wealthfolio_core::portfolio::allocation_targets::DriftServiceTrait,
             allocation_worksheet_service: dyn wealthfolio_core::portfolio::allocation_targets::AllocationWorksheetServiceTrait,
