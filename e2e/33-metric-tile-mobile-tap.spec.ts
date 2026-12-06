@@ -1,5 +1,11 @@
 import { expect, test } from "./fixtures";
-import { BASE_URL, completeOnboardingIfNeeded, gotoAppPath } from "./helpers";
+import {
+  BASE_URL,
+  completeOnboardingIfNeeded,
+  gotoAppPath,
+  trackPortfolioUpdates,
+  waitForPortfolioUpdates,
+} from "./helpers";
 
 // On a phone the whole return tile opens its explanation. The trigger is an
 // overlay beside the tile's content, so a tap on the animated value must still
@@ -45,7 +51,10 @@ test("tapping a return tile's value on mobile opens its explanation", async ({ p
     expect(response.ok(), await response.text()).toBeTruthy();
   }
 
+  await trackPortfolioUpdates(page);
   await gotoAppPath(page, `/accounts/${accountId}`);
+  // The startup refresh can replace the tile and close its popover.
+  await waitForPortfolioUpdates(page);
   const trigger = page.getByRole("button", { name: "More info about Time Weighted Return" });
   await expect(trigger).toBeVisible({ timeout: 30_000 });
   const value = trigger.locator("xpath=..").locator("number-flow-react").first();
