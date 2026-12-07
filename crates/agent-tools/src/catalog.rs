@@ -60,7 +60,6 @@ impl AgentToolCatalog {
         tools.extend(crate::tools::asset_management::tools());
         tools.extend(crate::tools::goal_management::tools());
         tools.extend(crate::tools::target_management::tools());
-        tools.extend(crate::tools::trade_instructions::tools());
 
         tools.extend(crate::tools::transaction_category_tools());
         tools.extend(crate::tools::asset_market_data_tools());
@@ -518,12 +517,6 @@ mod tests {
             &self,
         ) -> Arc<wealthfolio_core::quotes::request_counts::ProviderRequestService> {
             unimplemented!("request diagnostics are not used by this fixture")
-        }
-
-        fn trade_instruction_service(
-            &self,
-        ) -> Arc<dyn wealthfolio_core::trade_instructions::TradeInstructionServiceTrait> {
-            panic!("unexpected instruction service access")
         }
 
         fn allocation_target_service(
@@ -1691,6 +1684,15 @@ mod business_catalog_tests {
         assert!(assistant.get("get_spending_report").is_some());
         for forbidden in [
             "calculate_rebalance_plan",
+            "list_trade_instructions",
+            "get_trade_instruction",
+            "create_trade_instruction",
+            "update_trade_instruction",
+            "start_trade_instruction",
+            "complete_trade_instruction",
+            "cancel_trade_instruction",
+            "correct_trade_instruction_completion_time",
+            "delete_trade_instruction",
             "delete_account",
             "delete_asset",
             "delete_activity",

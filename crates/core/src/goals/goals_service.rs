@@ -1340,7 +1340,7 @@ impl<T: GoalRepositoryTrait + Send + Sync> GoalServiceTrait for GoalService<T> {
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
     use super::*;
     use crate::accounts::{AccountUpdate, NewAccount};
     use crate::goals::goals_model::GoalFundingRule;
@@ -1507,7 +1507,7 @@ pub(crate) mod tests {
     }
 
     #[derive(Default)]
-    pub(crate) struct MockGoalRepository {
+    struct MockGoalRepository {
         goals: Mutex<HashMap<String, Goal>>,
         funding_rules: Mutex<HashMap<String, Vec<GoalFundingRule>>>,
         plans: Mutex<HashMap<String, GoalPlan>>,
@@ -1516,7 +1516,7 @@ pub(crate) mod tests {
     }
 
     impl MockGoalRepository {
-        pub(crate) fn new(goals: Vec<Goal>) -> Self {
+        fn new(goals: Vec<Goal>) -> Self {
             Self {
                 goals: Mutex::new(goals.into_iter().map(|g| (g.id.clone(), g)).collect()),
                 funding_rules: Mutex::new(HashMap::new()),

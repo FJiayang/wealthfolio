@@ -1,4 +1,3 @@
-import { GoalTradeInstructions } from "@/pages/trade-instructions/goal-trade-instructions";
 import { useBackNavigation } from "@/pages/layouts/mobile-stack/use-mobile-stack";
 import { formatZonedDateKey } from "@/features/spending/lib/timezone";
 import { parseLocalDate } from "@/lib/utils";
@@ -376,7 +375,6 @@ export default function GoalDetailPage() {
             <div className="space-y-3">
               <Skeleton className="h-10 w-64" />
               <Skeleton className="h-64 w-full" />
-              <GoalTradeInstructions key={goal.id} goalId={goal.id} />
             </div>
           )
         ) : isSaveUp ? (

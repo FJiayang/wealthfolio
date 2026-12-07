@@ -53,8 +53,6 @@ pub struct ServerAiEnvironment {
     holdings_service: Arc<dyn HoldingsServiceTrait + Send + Sync>,
     valuation_service: Arc<dyn ValuationServiceTrait + Send + Sync>,
     goal_service: Arc<dyn GoalServiceTrait + Send + Sync>,
-    trade_instruction_service:
-        Arc<dyn wealthfolio_core::trade_instructions::TradeInstructionServiceTrait>,
     settings_service: Arc<dyn SettingsServiceTrait + Send + Sync>,
     secret_store: Arc<dyn SecretStore>,
     chat_repository: Arc<dyn ChatRepositoryTrait + Send + Sync>,
@@ -103,9 +101,6 @@ impl ServerAiEnvironment {
         holdings_service: Arc<dyn HoldingsServiceTrait + Send + Sync>,
         valuation_service: Arc<dyn ValuationServiceTrait + Send + Sync>,
         goal_service: Arc<dyn GoalServiceTrait + Send + Sync>,
-        trade_instruction_service: Arc<
-            dyn wealthfolio_core::trade_instructions::TradeInstructionServiceTrait,
-        >,
         settings_service: Arc<dyn SettingsServiceTrait + Send + Sync>,
         secret_store: Arc<dyn SecretStore>,
         chat_repository: Arc<dyn ChatRepositoryTrait + Send + Sync>,
@@ -165,7 +160,6 @@ impl ServerAiEnvironment {
             holdings_service,
             valuation_service,
             goal_service,
-            trade_instruction_service,
             settings_service,
             secret_store,
             chat_repository,
@@ -198,12 +192,6 @@ impl AgentEnvironment for ServerAiEnvironment {
         &self,
     ) -> Arc<wealthfolio_core::quotes::request_counts::ProviderRequestService> {
         self.provider_request_service.clone()
-    }
-
-    fn trade_instruction_service(
-        &self,
-    ) -> Arc<dyn wealthfolio_core::trade_instructions::TradeInstructionServiceTrait> {
-        self.trade_instruction_service.clone()
     }
 
     fn base_currency(&self) -> String {
