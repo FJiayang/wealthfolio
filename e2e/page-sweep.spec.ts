@@ -1,6 +1,7 @@
 import { api, createAccount, createActivity, deposit, uniqueName } from "./api";
 import { expect, test, type Page } from "./fixtures";
 import { BASE_URL, EVENT_STREAM, trackApiRequests } from "./helpers";
+import { test as isolatedTest } from "./isolated-profile-fixture";
 import { PHONE } from "./phone";
 
 // Opens every page of the app and checks that it renders: no crash (the
@@ -196,10 +197,14 @@ for (const pass of PASSES) {
               goalId: ":goalId",
               limitId: ":limitId",
             });
-      test(label, async ({ page }) => {
+      // Dashboard reads performance for every account. Give it known data
+      // rather than the accounts accumulated by earlier serial specs.
+      const routeTest = route === "/dashboard" ? isolatedTest : test;
+      routeTest(label, async ({ page }) => {
         test.setTimeout(pass.slow ? 120_000 : 60_000);
         const knownFailure = KNOWN_FAILURES[`${pass.name} ${label}`];
         test.fail(knownFailure !== undefined, knownFailure);
+        if (route === "/dashboard") await seed(page);
         const { slow } = pass;
         if (slow) {
           await page.route("**/api/v1/**", async (request) => {
