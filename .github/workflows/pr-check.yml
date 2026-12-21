@@ -258,7 +258,8 @@ jobs:
 
   rust-tests-storage-server:
     name: Rust Tests (Storage & Server)
-    timeout-minutes: 15
+    # Warm cache takes ~6 min; cold builds (e.g. Cargo.lock updates) need up to ~16 min.
+    timeout-minutes: 25
     needs: changes
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
