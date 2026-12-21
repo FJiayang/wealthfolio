@@ -195,12 +195,12 @@ pub async fn check_market_data_update(
     Ok(())
 }
 
-pub fn request_scheduled_update(handle: AppHandle, context: Arc<ServiceContext>) {
+pub fn request_scheduled_update(handle: AppHandle, context: Arc<ServiceContext>, automatic: bool) {
     if !context.is_active() {
         return;
     }
     let task_context = context.clone();
-    context.portfolio_tasks.spawn(false, async move {
+    context.portfolio_tasks.spawn(automatic, async move {
         check_market_data_update(handle, task_context).await.is_ok()
     });
 }

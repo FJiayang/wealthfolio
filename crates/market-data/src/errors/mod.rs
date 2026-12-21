@@ -17,7 +17,7 @@ use thiserror::Error;
 #[derive(Error, Debug)]
 pub enum MarketDataError {
     /// The requested symbol was not found by the provider.
-    /// Another eligible provider may cover the same instrument.
+    /// This is a terminal error - retrying won't help.
     #[error("Symbol not found: {0}")]
     SymbolNotFound(String),
 
@@ -126,12 +126,14 @@ impl MarketDataError {
     /// assert_eq!(error.retry_class(), RetryClass::NextProvider);
     ///
     /// let error = MarketDataError::SymbolNotFound("INVALID".to_string());
-    /// assert_eq!(error.retry_class(), RetryClass::NextProvider);
+    /// assert_eq!(error.retry_class(), RetryClass::Never);
     /// ```
     pub fn retry_class(&self) -> RetryClass {
         match self {
             // Terminal errors - never retry
-            Self::UnsupportedAssetType(_) | Self::ValidationFailed { .. } => RetryClass::Never,
+            Self::SymbolNotFound(_)
+            | Self::UnsupportedAssetType(_)
+            | Self::ValidationFailed { .. } => RetryClass::Never,
 
             // Timeout - failover with circuit breaker penalty
             Self::Timeout { .. } => RetryClass::FailoverWithPenalty,
@@ -149,7 +151,6 @@ impl MarketDataError {
             | Self::ResolutionFailed { .. }
             | Self::NotSupported { .. }
             | Self::NoDataForRange
-            | Self::SymbolNotFound(_)
             | Self::Network(_) => RetryClass::NextProvider,
 
             // Circuit breaker open
@@ -166,9 +167,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_symbol_not_found_tries_next_provider() {
+    fn test_symbol_not_found_never_retries() {
         let error = MarketDataError::SymbolNotFound("INVALID".to_string());
-        assert_eq!(error.retry_class(), RetryClass::NextProvider);
+        assert_eq!(error.retry_class(), RetryClass::Never);
     }
 
     #[test]

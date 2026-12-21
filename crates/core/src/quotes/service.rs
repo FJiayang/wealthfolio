@@ -3357,7 +3357,6 @@ mod tests {
                     last_sync_error: None,
                     capabilities: None,
                     provider_type: None,
-                    config: None,
                 }],
             }),
             Arc::new(
@@ -4732,7 +4731,6 @@ mod tests {
                     last_sync_error: None,
                     capabilities: None,
                     provider_type: None,
-                    config: None,
                 },
                 MarketDataProviderSetting {
                     id: "FINNHUB".to_string(),
@@ -4747,7 +4745,6 @@ mod tests {
                     last_sync_error: None,
                     capabilities: None,
                     provider_type: None,
-                    config: None,
                 },
             ],
         });
@@ -4881,7 +4878,6 @@ mod tests {
     async fn failing_assets_report_their_turned_off_built_in_provider() -> Result<()> {
         let now = Utc::now();
         let provider = |id: &str, name: &str, enabled: bool| MarketDataProviderSetting {
-            config: None,
             id: id.to_string(),
             name: name.to_string(),
             description: String::new(),

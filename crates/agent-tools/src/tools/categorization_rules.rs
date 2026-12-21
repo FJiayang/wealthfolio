@@ -215,17 +215,8 @@ impl AgentTool for ListCategorizationRules {
         AgentToolAccess::Read
     }
 
-    // Preserve the fork's audit privacy boundary without changing the upstream
-    // tool's input, output, authorization, or service execution contract.
-    fn sanitize_args_for_audit(&self, _args: &serde_json::Value) -> serde_json::Value {
-        serde_json::Value::Null
-    }
-
-    fn sanitize_error_for_audit(&self, error: &AgentToolError) -> String {
-        match error {
-            AgentToolError::ScopeDenied { .. } => error.to_string(),
-            _ => "Business tool failed; details omitted from audit".into(),
-        }
+    fn sanitize_args_for_audit(&self, _: &serde_json::Value) -> serde_json::Value {
+        serde_json::json!({"categorizationArguments":"[redacted]"})
     }
 
     async fn call(
@@ -363,17 +354,8 @@ impl AgentTool for RerunCategorizationRules {
         AgentToolAccess::Write
     }
 
-    // Preserve the fork's audit privacy boundary without changing the upstream
-    // tool's input, output, authorization, or service execution contract.
-    fn sanitize_args_for_audit(&self, _args: &serde_json::Value) -> serde_json::Value {
-        serde_json::Value::Null
-    }
-
-    fn sanitize_error_for_audit(&self, error: &AgentToolError) -> String {
-        match error {
-            AgentToolError::ScopeDenied { .. } => error.to_string(),
-            _ => "Business tool failed; details omitted from audit".into(),
-        }
+    fn sanitize_args_for_audit(&self, _: &serde_json::Value) -> serde_json::Value {
+        serde_json::json!({"categorizationArguments":"[redacted]"})
     }
 
     async fn call(

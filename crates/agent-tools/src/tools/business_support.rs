@@ -140,18 +140,6 @@ pub fn normalize_plan_currency(plan: &mut SaveGoalPlan, currency: &str) {
     }
 }
 
-pub fn validate_account_connection(
-    provider: &Option<String>,
-    provider_account_id: &Option<String>,
-) -> Result<(), AgentToolError> {
-    if provider.is_some() || provider_account_id.is_some() {
-        return Err(AgentToolError::InvalidInput(
-            "Broker connection fields cannot be changed through MCP".into(),
-        ));
-    }
-    Ok(())
-}
-
 pub fn auto_categorize(env: Arc<dyn AgentEnvironment>, accounts: Vec<String>) {
     if accounts.is_empty() {
         return;
@@ -181,12 +169,6 @@ macro_rules! business_tool {
             fn required_scopes(&self) -> &'static [AgentScope] { &[$($scope),*] }
             fn access_level(&self) -> AgentToolAccess { AgentToolAccess::$access }
             fn sanitize_args_for_audit(&self, _args: &Value) -> Value { Value::Null }
-            fn sanitize_error_for_audit(&self, error: &AgentToolError) -> String {
-                match error {
-                    AgentToolError::ScopeDenied { .. } => error.to_string(),
-                    _ => "Business tool failed; details omitted from audit".into(),
-                }
-            }
             async fn call(&self, $env: Arc<dyn AgentEnvironment>, args: Value) -> Result<AgentToolResult, AgentToolError> {
                 let $args: $args_ty = serde_json::from_value(args)?;
                 $($body)*

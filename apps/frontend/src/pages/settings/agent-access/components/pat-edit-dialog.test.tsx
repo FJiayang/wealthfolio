@@ -39,18 +39,16 @@ describe("PatEditDialog", () => {
         <PatEditDialog token={token} onClose={close} onSave={save} isSaving={false} />
       </I18nextProvider>,
     );
-    const assets = screen.getByRole("checkbox", {
-      name: /Register and update investment assets/,
-    });
-    expect(assets).toHaveAttribute("aria-checked", "false");
-    fireEvent.click(assets);
+    const draft = screen.getByRole("checkbox", { name: /^Activities — draft/ });
+    expect(draft).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(draft);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(close).not.toHaveBeenCalled();
-    expect(assets).toHaveAttribute("aria-checked", "true");
+    expect(draft).toHaveAttribute("aria-checked", "true");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(close).toHaveBeenCalledOnce());
-    expect(save).toHaveBeenLastCalledWith(["assets:write", "accounts:read"]);
+    expect(save).toHaveBeenLastCalledWith(["accounts:read", "activities:draft"]);
     expect(screen.queryByText(/wfp_/)).toBeNull();
   });
   it("locks required scopes and cancels without saving", () => {
@@ -115,24 +113,5 @@ describe("PatEditDialog", () => {
       "aria-checked",
       "false",
     );
-  });
-  it("saves only the remaining scopes on a legacy token", async () => {
-    const save = vi.fn().mockResolvedValue({});
-    render(
-      <I18nextProvider i18n={i18n}>
-        <PatEditDialog
-          token={{
-            ...token,
-            scopes: ["trade-instructions:create", "trade-instructions:read", "accounts:read"],
-          }}
-          onClose={vi.fn()}
-          onSave={save}
-          isSaving={false}
-        />
-      </I18nextProvider>,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(save).toHaveBeenCalledWith(["accounts:read"]));
   });
 });

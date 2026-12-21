@@ -29,11 +29,11 @@ use wealthfolio_core::Result;
 // provider quote for the same day.
 // Unqualified column form — for use inside diesel typed queries.
 const SOURCE_PRIORITY_CASE: &str =
-    "CASE source WHEN 'MANUAL' THEN 1 WHEN 'HTTP_API' THEN 3 WHEN 'BROKER' THEN 4 ELSE 2 END";
+    "CASE source WHEN 'MANUAL' THEN 1 WHEN 'BROKER' THEN 3 ELSE 2 END";
 // Same expression qualified with table alias `q` — for use inside raw window
 // function SQL (`ROW_NUMBER() OVER (... ORDER BY ...)`).
 const SOURCE_PRIORITY_CASE_Q: &str =
-    "CASE q.source WHEN 'MANUAL' THEN 1 WHEN 'HTTP_API' THEN 3 WHEN 'BROKER' THEN 4 ELSE 2 END";
+    "CASE q.source WHEN 'MANUAL' THEN 1 WHEN 'BROKER' THEN 3 ELSE 2 END";
 
 /// Inserts provider quotes, updating a stored row for the same asset, day and
 /// source (or the same id) only when a value differs. Fourteen binds per row, in `QuoteDB`
@@ -126,8 +126,7 @@ fn latest_two_days_sql(asset_count: usize) -> String {
 fn source_priority(source: &str) -> u8 {
     match source {
         "MANUAL" => 1,
-        "HTTP_API" => 3,
-        "BROKER" => 4,
+        "BROKER" => 3,
         _ => 2,
     }
 }
@@ -1468,7 +1467,6 @@ impl ProviderSettingsStore for MarketDataRepository {
         let changes_db = UpdateMarketDataProviderSettingDB {
             priority: changes.priority,
             enabled: changes.enabled,
-            config: None,
         };
 
         diesel::update(market_data_providers_dsl::market_data_providers.find(id))
@@ -2557,45 +2555,6 @@ mod tests {
             .expect("latest should succeed")
             .expect("quote should exist");
         assert_eq!(latest_typed.data_source, "MANUAL");
-    }
-
-    #[tokio::test]
-    async fn legacy_http_history_is_a_fallback_without_changing_provenance() {
-        let (repo, _temp) = create_test_repository().await;
-        insert_test_asset(&repo, "legacy");
-        let day = NaiveDate::from_ymd_opt(2026, 1, 5).unwrap();
-        for (source, price) in [("BROKER", 90), ("HTTP_API", 100), ("EASTMONEY", 110)] {
-            repo.save_quote(&quote_with_source(
-                "legacy",
-                day,
-                source,
-                Decimal::from(price),
-            ))
-            .await
-            .unwrap();
-            assert_eq!(repo.get_latest_quote("legacy").unwrap().data_source, source);
-        }
-        let rows = repo.get_latest_quotes(&["legacy".into()]).unwrap();
-        assert_eq!(rows["legacy"].data_source, "EASTMONEY");
-        assert_eq!(
-            repo.latest(&AssetId::new("legacy"), None)
-                .unwrap()
-                .unwrap()
-                .data_source,
-            "EASTMONEY"
-        );
-        repo.save_quote(&quote_with_source(
-            "legacy",
-            day,
-            "MANUAL",
-            Decimal::from(120),
-        ))
-        .await
-        .unwrap();
-        assert_eq!(
-            repo.get_latest_quote("legacy").unwrap().data_source,
-            "MANUAL"
-        );
     }
 
     /// When no MANUAL quote exists, provider quotes should win over BROKER

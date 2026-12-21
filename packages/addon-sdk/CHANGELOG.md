@@ -296,9 +296,8 @@ and this project adheres to
 - `router.setLeaveGuard(enabled)` protects an active addon route through the
   host mobile leave confirmation. It does not intercept browser history or
   restore work after a reload.
-- Shared import wizard layout, steps, navigation, dropzone, cancellation and
-  result presentation in `@wealthfolio/ui`; `QuantityInput.onValueStringChange`
-  preserves exact decimal strings.
+- `QuantityInput.onValueStringChange` preserves exact decimal strings, and
+  `DataGrid` supports `readOnly` / column `meta.readOnly` in `@wealthfolio/ui`.
 
 - `ActivityImport.sourceGroupId` and `ACTIVITY_SUBTYPES.CONVERSION_OUT` /
   `CONVERSION_IN`: an import records an in-kind conversion (a fund switch

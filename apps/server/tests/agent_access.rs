@@ -572,7 +572,7 @@ async fn mcp_write_scoped_token_sees_write_tools() {
         !names.contains(&"create_asset"),
         "assets:write requires an explicit grant"
     );
-    assert!(names.contains(&"create_account"));
+    assert!(names.contains(&"create_portfolio"));
     for name in [
         "list_categorization_rules",
         "rerun_categorization_rules",
@@ -7107,7 +7107,7 @@ async fn internal_transfer_pair_reviews_match_commits_and_reject_stale_legs_atom
 }
 
 #[tokio::test]
-async fn mcp_asset_provider_config_can_be_created_and_updated() {
+async fn mcp_asset_provider_config_can_be_created() {
     let server = spawn_server(true, true).await;
     let cookie = login(&server).await;
     disable_market_data_providers(&server, &cookie).await;
@@ -7137,67 +7137,10 @@ async fn mcp_asset_provider_config_can_be_created_and_updated() {
     .await;
     assert_eq!(asset["providerConfig"], original_config);
     let id = asset["id"].as_str().unwrap();
-    let profile = mcp_call_tool(
-        &server,
-        pat,
-        &session,
-        "get_asset_profile",
-        serde_json::json!({"assetId":id}),
-    )
-    .await;
-    let mut input = serde_json::json!({
-        "name":profile["name"],"displayCode":profile["displayCode"],
-        "notes":profile["notes"],"providerConfig":profile["providerConfig"]
-    });
-    input["name"] = serde_json::json!("Renamed fund");
-    let renamed = mcp_call_tool(
-        &server,
-        pat,
-        &session,
-        "update_asset_profile",
-        serde_json::json!({"assetId":id,"input":input}),
-    )
-    .await;
-    assert_eq!(renamed["name"], "Renamed fund");
-    assert_eq!(renamed["providerConfig"], original_config);
-    assert_eq!(
-        renamed["quoteMode"], "MANUAL",
-        "profile edits must not switch pricing modes"
-    );
-
-    let replacement = serde_json::json!({
-        "preferred_provider":"BOERSE_FRANKFURT",
-        "overrides":{"BOERSE_FRANKFURT":{"type":"equity_symbol","symbol":"DE000TEST"}}
-    });
-    input["name"] = renamed["name"].clone();
-    input["providerConfig"] = replacement.clone();
-    let updated = mcp_call_tool(
-        &server,
-        pat,
-        &session,
-        "update_asset_profile",
-        serde_json::json!({"assetId":id,"input":input}),
-    )
-    .await;
-    assert_eq!(updated["providerConfig"], replacement);
-    assert_eq!(updated["name"], renamed["name"]);
-    assert_eq!(updated["quoteMode"], "MANUAL");
-
     let persisted =
         category_api_get(&server, &cookie, &format!("assets/profile?assetId={id}")).await;
-    assert_eq!(persisted["providerConfig"], replacement);
-    input["providerConfig"] = serde_json::Value::Null;
-    let cleared = mcp_call_tool(
-        &server,
-        pat,
-        &session,
-        "update_asset_profile",
-        serde_json::json!({"assetId":id,"input":input}),
-    )
-    .await;
-    assert!(cleared["providerConfig"].is_null());
-    assert_eq!(cleared["name"], renamed["name"]);
-    assert_eq!(cleared["quoteMode"], "MANUAL");
+    assert_eq!(persisted["providerConfig"], original_config);
+    assert_eq!(persisted["quoteMode"], "MANUAL");
 }
 
 #[tokio::test]
@@ -7347,15 +7290,14 @@ async fn mcp_investment_configuration_and_snapshot_workflow() {
     .await;
     let pat = created["token"].as_str().unwrap();
     let session = mcp_initialize(&server, pat).await;
-    let account = mcp_call_tool(
+    let account = api_post(
         &server,
-        pat,
-        &session,
-        "create_account",
-        serde_json::json!({"input":{
+        &cookie,
+        "accounts",
+        serde_json::json!({
             "name":"Snapshot investment", "accountType":"SECURITIES","currency":"EUR",
             "isDefault":false,"isActive":true,"trackingMode":"HOLDINGS"
-        }}),
+        }),
     )
     .await;
     let asset = mcp_call_tool(
@@ -7371,56 +7313,42 @@ async fn mcp_investment_configuration_and_snapshot_workflow() {
     .await;
     let account_id = account["id"].as_str().unwrap();
     let asset_id = asset["id"].as_str().unwrap();
-    let snapshot = serde_json::json!({"input":{"accountId":account_id,"snapshots":[{
-        "date":"2026-01-15","positions":[{"assetId":asset_id,"symbol":"MCP-FUND","quantity":"10","currency":"EUR","avgCost":"10","quoteMode":"MANUAL"}],"cashBalances":{"EUR":"100"}
-    }]}});
+    let snapshot_args = serde_json::json!({
+        "accountId": account_id,
+        "date": "2026-01-15",
+        "positions": [{"assetId": asset_id, "quantity": "10", "averageCost": "10"}],
+        "cash": [{"currency": "EUR", "amount": "100"}]
+    });
     let preview = mcp_call_tool(
         &server,
         pat,
         &session,
-        "prepare_manual_holdings",
-        snapshot.clone(),
+        "prepare_holdings_snapshot",
+        snapshot_args.clone(),
     )
     .await;
-    assert!(preview["existingDates"].as_array().unwrap().is_empty());
+    assert_eq!(preview["ready"], true, "{preview}");
     let before = mcp_call_tool(
         &server,
         pat,
         &session,
-        "get_snapshots",
-        serde_json::json!({"accountId":account_id}),
+        "get_holdings_snapshots",
+        serde_json::json!({"accountId": account_id}),
     )
     .await;
     assert!(
-        before.as_array().unwrap().is_empty(),
+        before["snapshots"].as_array().unwrap().is_empty(),
         "preview wrote snapshots"
     );
     let committed = mcp_call_tool(
         &server,
         pat,
         &session,
-        "commit_manual_holdings",
-        snapshot.clone(),
+        "commit_holdings_snapshot",
+        snapshot_args,
     )
     .await;
-    assert_eq!(committed["snapshots"][0]["saved"], true, "{committed}");
-    let preview = mcp_call_tool(
-        &server,
-        pat,
-        &session,
-        "prepare_manual_holdings",
-        snapshot.clone(),
-    )
-    .await;
-    assert!(preview["existingDates"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|d| d == "2026-01-15"));
-    assert_eq!(preview["existingSnapshots"].as_array().unwrap().len(), 1);
-    assert!(preview["existingSnapshots"][0]["positions"]
-        .get(asset_id)
-        .is_some());
+    assert_eq!(committed["committed"], true, "{committed}");
     let quote = serde_json::json!({"quotes":[{"assetId":asset_id,"date":"2026-01-15","price":10,"currency":"EUR"}]});
     mcp_call_tool(&server, pat, &session, "commit_quote_import", quote).await;
     let goal = mcp_call_tool(&server,pat,&session,"create_goal",serde_json::json!({"input":{"goalType":"save_up","title":"Investment goal","targetAmount":1000,"currency":"USD"}})).await;
@@ -7435,15 +7363,17 @@ async fn mcp_investment_configuration_and_snapshot_workflow() {
     )
     .await;
     mcp_call_tool(&server,pat,&session,"save_goal_plan",serde_json::json!({"input":{"goalId":goal_id,"planKind":"save_up","settingsJson":"{\"monthlyContribution\":100,\"expectedAnnualReturn\":0.03}"}})).await;
-    let refreshed = mcp_call_tool(
-        &server,
-        pat,
-        &session,
-        "get_goal",
-        serde_json::json!({"goalId":goal_id}),
-    )
-    .await;
-    assert!(refreshed["summaryCurrentValue"].is_number(), "{refreshed}");
+    let goals = mcp_call_tool(&server, pat, &session, "get_goals", serde_json::json!({})).await;
+    let refreshed = goals["goals"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|g| g["id"] == goal_id)
+        .unwrap();
+    assert!(
+        refreshed["currentAmount"].is_number() || refreshed["currentAmount"].is_string(),
+        "{refreshed}"
+    );
     let taxonomies = mcp_call_tool(
         &server,
         pat,
@@ -7490,11 +7420,11 @@ async fn mcp_investment_configuration_and_snapshot_workflow() {
         &server,
         pat,
         &session,
-        "get_allocation_target_drift",
+        "get_allocation_drift",
         serde_json::json!({"targetId":target_id,"includeHoldings":true}),
     )
     .await;
-    assert_eq!(drift["targetId"], target_id);
+    assert_eq!(drift["targets"][0]["targetId"], target_id);
     let generate_args = serde_json::json!({
         "targetId": target_id, "filter": {"type":"account","accountId":account_id},
         "selectedAccountIds": [account_id], "mode":"invest_cash",
@@ -7588,27 +7518,15 @@ async fn mcp_investment_configuration_and_snapshot_workflow() {
     )
     .await
     .contains("10000"));
-    let weights = mcp_call_tool(
+    let targets = mcp_call_tool(
         &server,
         pat,
         &session,
-        "list_allocation_target_weights",
+        "get_allocation_targets",
         serde_json::json!({"targetId":target_id}),
     )
     .await;
-    assert_eq!(weights[0]["targetBps"], 10000);
-    // Explicit replacement removes the old position but preserves the dated snapshot.
-    let mut replacement = snapshot;
-    replacement["input"]["snapshots"][0]["positions"] = serde_json::json!([]);
-    let saved = mcp_call_tool(
-        &server,
-        pat,
-        &session,
-        "commit_manual_holdings",
-        replacement,
-    )
-    .await;
-    assert_eq!(saved["snapshots"][0]["saved"], true);
+    assert_eq!(targets["targets"][0]["categories"][0]["targetPct"], 100.0);
 }
 
 #[tokio::test]
@@ -7628,7 +7546,7 @@ async fn mcp_business_configuration_and_calculation_contracts() {
     .await;
     let pat = created["token"].as_str().unwrap();
     let session = mcp_initialize(&server, pat).await;
-    let account = mcp_call_tool(&server, pat, &session, "create_account", serde_json::json!({"input":{"name":"Spending","accountType":"CASH","currency":"EUR","isDefault":false,"isActive":true}})).await;
+    let account = api_post(&server, &cookie, "accounts", serde_json::json!({"name":"Spending","accountType":"CASH","currency":"EUR","isDefault":false,"isActive":true})).await;
     let account_id = &account["id"];
     let portfolio = mcp_call_tool(
         &server,
@@ -7660,8 +7578,8 @@ async fn mcp_business_configuration_and_calculation_contracts() {
         &server,
         pat,
         &session,
-        "get_account_import_mapping",
-        serde_json::json!({"accountId":account_id,"contextKind":"CSV_ACTIVITY"}),
+        "get_import_mapping",
+        serde_json::json!({"accountId":account_id}),
     )
     .await;
     assert_eq!(mapping["templateId"], template["id"]);
@@ -7796,7 +7714,14 @@ async fn mcp_business_configuration_and_calculation_contracts() {
         serde_json::json!({"fromCurrency":"EUR","toCurrency":"GBP","rate":"0.86"}),
     )
     .await;
-    let rates = mcp_call_tool(&server,pat,&session,"get_exchange_rates_for_dates",serde_json::json!({"pairs":[{"fromCurrency":"EUR","toCurrency":"GBP","date":chrono::Utc::now().date_naive().to_string()}]})).await;
+    let rates = mcp_call_tool(
+        &server,
+        pat,
+        &session,
+        "get_exchange_rates",
+        serde_json::json!({"currencies":["EUR"],"to":"GBP"}),
+    )
+    .await;
     assert!(rates.to_string().contains("0.86"), "{rates}");
     let plan = serde_json::json!({"personal":{"currentAge":40,"targetRetirementAge":60,"planningHorizonAge":90},"expenses":{"items":[{"monthlyAmount":1000}]},"incomeStreams":[],"investment":{"inflationRate":0.02,"monthlyContribution":500,"contributionGrowthRate":0.01},"currency":"EUR"});
     let retirement_goal = mcp_call_tool(

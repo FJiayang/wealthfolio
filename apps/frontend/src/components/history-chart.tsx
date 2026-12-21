@@ -193,7 +193,7 @@ export function HistoryChart({
   } satisfies ChartConfig;
 
   // Compute where y=0 falls in the gradient (0=top, 1=bottom)
-  // to split gain / loss fill & stroke
+  // to split green (positive) / red (negative) fill & stroke
   const { zeroOffset, allPositive, allNegative } = useMemo(() => {
     if (data.length === 0) return { zeroOffset: 0, allPositive: true, allNegative: false };
     let min = Infinity;

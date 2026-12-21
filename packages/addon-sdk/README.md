@@ -1920,10 +1920,9 @@ the source requires confirmation and discards edits made in the host.
 Use `context.router.setLeaveGuard(hasUnsavedWork)` for the host's mobile leave
 confirmation. The host scopes this to the active route and removes it on detach
 or runtime shutdown. It does not intercept browser Back/Forward or restore work
-after reload. Explicit cancel/reset controls must use `CancelConfirmationDialog`
-as well.
+after reload.
 
 Build the SDK and UI packages in the sibling Wealthfolio checkout before
 building local addons that link to them. Application, SDK and UI versions stay
-at the upstream 3.11.0; addons using this extension require the matching fork
-build. Addons compiled against older exports remain supported.
+at the upstream SemVer; addons using this extension require the matching fork
+build.

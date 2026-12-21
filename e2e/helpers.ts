@@ -18,25 +18,25 @@ const QUIET_MS = 750;
  * portfolio update refetches. Call before navigating.
  */
 export function trackApiRequests(page: Page) {
-  let inFlight = 0;
+  const pending = new Set<unknown>();
   let started = 0;
   let lastChange = Date.now();
   const isApi = (url: string) => url.includes("/api/v1/") && !url.includes(EVENT_STREAM);
-  const done = () => {
-    inFlight -= 1;
+  const done = (request: unknown) => {
+    if (!pending.delete(request)) return;
     lastChange = Date.now();
   };
   page.on("request", (request) => {
     if (!isApi(request.url())) return;
-    inFlight += 1;
+    pending.add(request);
     started += 1;
     lastChange = Date.now();
   });
-  page.on("requestfinished", (request) => isApi(request.url()) && done());
-  page.on("requestfailed", (request) => isApi(request.url()) && done());
+  page.on("requestfinished", (request) => isApi(request.url()) && done(request));
+  page.on("requestfailed", (request) => isApi(request.url()) && done(request));
   return () =>
     expect
-      .poll(() => started > 0 && inFlight === 0 && Date.now() - lastChange >= QUIET_MS, {
+      .poll(() => started > 0 && pending.size === 0 && Date.now() - lastChange >= QUIET_MS, {
         message: "the page's API requests settle",
         timeout: 60_000,
         intervals: [100],

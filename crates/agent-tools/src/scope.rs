@@ -409,22 +409,6 @@ mod tests {
 mod request_validation_tests {
     use super::*;
     #[test]
-    fn retired_instruction_scopes_are_ignored_for_existing_tokens_and_rejected_for_new_grants() {
-        let retired = [
-            "trade-instructions:read",
-            "trade-instructions:write",
-            "trade-instructions:create",
-        ];
-        assert_eq!(AgentScopeSet::from_strs(retired), AgentScopeSet::new());
-        assert_eq!(
-            AgentScopeSet::from_strs(retired.into_iter().chain(["accounts:read"])),
-            AgentScopeSet::from_strs(["accounts:read"])
-        );
-        for scope in retired {
-            assert!(validate_requested_scopes(&["accounts:read".into(), scope.into()]).is_err());
-        }
-    }
-    #[test]
     fn token_permission_edits_validate_the_complete_replacement() {
         assert!(validate_requested_scopes(&[]).is_err());
         assert!(validate_requested_scopes(&["unknown:scope".into()]).is_err());

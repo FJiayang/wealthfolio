@@ -1797,7 +1797,7 @@ pub async fn check_market_data_update(
     state: ProfileAccess,
 ) -> Result<(), String> {
     let context = state.context()?;
-    crate::portfolio_jobs::request_scheduled_update(handle, context);
+    crate::portfolio_jobs::request_scheduled_update(handle, context, false);
     Ok(())
 }
 

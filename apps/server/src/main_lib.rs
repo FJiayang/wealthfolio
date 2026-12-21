@@ -1093,7 +1093,6 @@ async fn initialize_profile_state(
         categorization_rules_service.clone(),
         allocation_worksheet_service.clone(),
         snapshot_service.clone(),
-        entity_image_service.clone(),
         budget_service.clone(),
         events_service.clone(),
         spending_settings_service.clone(),

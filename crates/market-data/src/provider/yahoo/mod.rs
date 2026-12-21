@@ -7,11 +7,10 @@
 //! - Bonds (e.g., AO28D.BA, quoted as a percentage of par)
 
 mod models;
-mod transport;
 
 use crate::request_recorder::RecordedRequest;
 use std::sync::RwLock;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use chrono::{DateTime, NaiveDate, TimeZone, Utc};
@@ -84,8 +83,8 @@ lazy_static! {
 /// Provides access to market data for equities, ETFs, indices, cryptocurrencies,
 /// and foreign exchange rates through the Yahoo Finance API.
 pub struct YahooProvider {
+    connector: yahoo::YahooConnector,
     request_recorder: std::sync::Arc<dyn crate::RequestRecorder>,
-    client: reqwest::Client,
 }
 
 impl YahooProvider {
@@ -108,10 +107,42 @@ impl YahooProvider {
                 provider: "YAHOO".to_string(),
                 message: format!("Failed to initialize Yahoo HTTP client: {}", e),
             })?;
+        let connector = yahoo::YahooConnectorBuilder::build_with_client(client).map_err(|e| {
+            MarketDataError::ProviderError {
+                provider: "YAHOO".to_string(),
+                message: format!("Failed to initialize Yahoo connector: {}", e),
+            }
+        })?;
         Ok(Self {
-            client,
+            connector,
             request_recorder: std::sync::Arc::new(crate::NoopRequestRecorder),
         })
+    }
+
+    async fn record_connector_call<T, F>(
+        &self,
+        context: crate::RequestContext,
+        call: F,
+    ) -> Result<T, yahoo::YahooError>
+    where
+        F: std::future::Future<Output = Result<T, yahoo::YahooError>>,
+    {
+        let id = self
+            .request_recorder
+            .start_request(self.id(), Utc::now(), &context)
+            .await;
+        let started = Instant::now();
+        let result = call.await;
+        if let Some(id) = id {
+            let error = result.as_ref().err().map(|e| match e {
+                yahoo::YahooError::TooManyRequests(_) => ("http_status", "Too many requests"),
+                yahoo::YahooError::ConnectionFailed(_) => ("connection", "Connection failed"),
+                _ => ("provider", "Yahoo connector request failed"),
+            });
+            let outcome = crate::RequestOutcome::completed(started, error, None);
+            self.request_recorder.finish_request(id, &outcome).await;
+        }
+        result
     }
 
     // ========================================================================
@@ -617,7 +648,14 @@ impl YahooProvider {
         is_bond: bool,
     ) -> Result<Quote, MarketDataError> {
         let response = self
-            .chart_latest(symbol)
+            .record_connector_call(
+                crate::RequestContext::http(
+                    "chart_latest",
+                    vec![symbol.into()],
+                    serde_json::json!({"symbol": symbol, "interval": "1d"}),
+                ),
+                self.connector.get_latest_quotes(symbol, "1d"),
+            )
             .await
             .map_err(|e| Self::bond_fallback_error(is_bond, self.convert_yahoo_error(e, symbol)))?;
 
@@ -837,7 +875,14 @@ impl YahooProvider {
     async fn fetch_search_profile(&self, symbol: &str) -> Result<AssetProfile, MarketDataError> {
         let encoded_symbol = encode(symbol);
         let result = self
-            .search_ticker_recorded(&encoded_symbol)
+            .record_connector_call(
+                crate::RequestContext::http(
+                    "search_ticker",
+                    vec![symbol.into()],
+                    serde_json::json!({"q": encoded_symbol.as_ref()}),
+                ),
+                self.connector.search_ticker(&encoded_symbol),
+            )
             .await
             .map_err(|e| MarketDataError::ProviderError {
                 provider: "YAHOO".to_string(),
@@ -1004,7 +1049,14 @@ impl YahooProvider {
         }
 
         let result = self
-            .search_ticker_recorded(&encoded_query)
+            .record_connector_call(
+                crate::RequestContext::http(
+                    "search_ticker",
+                    vec![],
+                    serde_json::json!({"q": encoded_query.as_ref()}),
+                ),
+                self.connector.search_ticker(&encoded_query),
+            )
             .await
             .map_err(|e| MarketDataError::ProviderError {
                 provider: "YAHOO".to_string(),
@@ -1132,7 +1184,14 @@ impl MarketDataProvider for YahooProvider {
         let end_time = Self::chrono_to_offset_datetime(end);
 
         let response = self
-            .chart_history(&symbol, start_time, end_time, "1d")
+            .record_connector_call(
+                crate::RequestContext::http(
+                    "chart_history",
+                    vec![symbol.clone()],
+                    serde_json::json!({"symbol": symbol, "interval": "1d", "start": start_time.unix_timestamp(), "end": end_time.unix_timestamp()}),
+                ),
+                self.connector.get_quote_history(&symbol, start_time, end_time),
+            )
             .await
             .map_err(|e| {
                 Self::bond_fallback_error(is_bond, self.convert_yahoo_error(e, &symbol))
@@ -1211,7 +1270,15 @@ impl MarketDataProvider for YahooProvider {
         // Use 3mo interval to minimize OHLCV data in the response (~200 bars max)
         // while still returning all split events within the requested date range.
         let response = self
-            .chart_history(&symbol, start_time, end_time, "3mo")
+            .record_connector_call(
+                crate::RequestContext::http(
+                    "chart_splits",
+                    vec![symbol.clone()],
+                    serde_json::json!({"symbol": symbol, "interval": "3mo", "start": start_time.unix_timestamp(), "end": end_time.unix_timestamp()}),
+                ),
+                self.connector
+                    .get_quote_history_interval(&symbol, start_time, end_time, "3mo"),
+            )
             .await
             .map_err(|e| self.convert_yahoo_error(e, &symbol))?;
 
@@ -2011,8 +2078,8 @@ mod tests {
     #[test]
     fn test_no_data_range_error_message_detection() {
         let provider = YahooProvider {
+            connector: yahoo::YahooConnector::new().expect("Failed to initialize Yahoo connector"),
             request_recorder: std::sync::Arc::new(crate::NoopRequestRecorder),
-            client: wealthfolio_http::client(),
         };
         let err = yahoo::YahooError::FetchFailed(
             "yahoo! finance returned api error: YErrorMessage { code: Some(\"Bad Request\") description: Some(\"Data doesn't exist for startDate = 1747094400 endDate = 1750118399\") }"

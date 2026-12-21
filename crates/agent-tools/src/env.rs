@@ -100,9 +100,6 @@ pub trait AgentEnvironment: Send + Sync {
     fn allocation_worksheet_service(
         &self,
     ) -> Arc<dyn wealthfolio_core::portfolio::allocation_targets::AllocationWorksheetServiceTrait>;
-    fn entity_image_service(
-        &self,
-    ) -> Arc<dyn wealthfolio_core::entity_images::EntityImageServiceTrait>;
     fn budget_service(&self) -> Arc<dyn wealthfolio_spending::budget::BudgetServiceTrait>;
     fn spending_events_service(&self) -> Arc<dyn wealthfolio_spending::events::EventsServiceTrait>;
 

@@ -538,7 +538,6 @@ pub mod market_queries;
 pub mod spending_management;
 
 pub mod holdings_management;
-mod holdings_support;
 
 pub mod planning_calculations;
 

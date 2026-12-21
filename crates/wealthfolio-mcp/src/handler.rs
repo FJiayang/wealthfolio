@@ -245,7 +245,7 @@ impl ServerHandler for WealthfolioMcpHandler {
                     name,
                     args_summary,
                     AuditOutcome::Error,
-                    Some(tool.sanitize_error_for_audit(&err)),
+                    Some(message.clone()),
                 ))
                 .await;
                 Ok(CallToolResult::error(vec![ContentBlock::text(message)]).into())

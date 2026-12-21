@@ -12,11 +12,6 @@ impl AgentEnvironment for TaxonomyEnv {
         unimplemented!("unused provider diagnostics service")
     }
 
-    fn entity_image_service(
-        &self,
-    ) -> Arc<dyn wealthfolio_core::entity_images::EntityImageServiceTrait> {
-        unimplemented!("TaxonomyEnv")
-    }
     fn events_service(&self) -> Arc<wealthfolio_spending::events::EventsService> {
         unimplemented!("TaxonomyEnv")
     }

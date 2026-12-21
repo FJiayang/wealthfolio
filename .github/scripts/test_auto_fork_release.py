@@ -24,7 +24,7 @@ def pr():
 def run():
     return {"id": 123, "event": "pull_request", "status": "completed", "conclusion": "success",
             "path": ".github/workflows/pr-check.yml", "head_sha": HEAD,
-            "referenced_workflows": [{"path": f"{REPO}/.github/workflows/browser-e2e.yml@{TESTED}",
+            "referenced_workflows": [{"path": f"{REPO}/.github/workflows/fork-release-check.yml@{TESTED}",
                                       "sha": TESTED, "ref": "refs/pull/2/merge"}]}
 
 
@@ -93,7 +93,7 @@ class ReleaseProvenanceTests(unittest.TestCase):
             candidate["referenced_workflows"][0]["ref"] = ref
             self.assertIsNone(tested_revision(candidate, pr()))
         candidate = run()
-        candidate["referenced_workflows"][0]["path"] = f"untrusted/repo/browser-e2e.yml@{TESTED}"
+        candidate["referenced_workflows"][0]["path"] = f"untrusted/repo/fork-release-check.yml@{TESTED}"
         self.assertIsNone(tested_revision(candidate, pr()))
 
     def ci_api(self, commit=None, gates=None):

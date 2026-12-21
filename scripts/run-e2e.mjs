@@ -1,6 +1,5 @@
 import { spawn } from "node:child_process";
-import { realpathSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -53,55 +52,29 @@ const buildHealthUrl = (base, path = "/") =>
 export const waitForServer = async (
   url,
   serverProcess,
-  { path = "/", timeout = 60_000, interval = 500, requestTimeout = 5_000 } = {},
+  { path = "/", timeout = 60_000, interval = 500 } = {},
 ) => {
   const deadline = Date.now() + timeout;
   const healthUrl = buildHealthUrl(url, path);
-  let lastStatus;
-  let lastError;
-  const stopped = new AbortController();
-  const onExit = (code, signal) =>
-    stopped.abort(new Error(`Dev server exited prematurely (${signal || code})`));
-  const onError = (error) => stopped.abort(error);
-  serverProcess.once("exit", onExit);
-  serverProcess.once("error", onError);
 
-  try {
-    while (Date.now() < deadline) {
-      if (serverProcess.exitCode !== null || serverProcess.signalCode) {
-        throw new Error(
-          `Dev server exited prematurely (${serverProcess.signalCode || serverProcess.exitCode})`,
-        );
-      }
-      if (stopped.signal.aborted) throw stopped.signal.reason;
-
-      try {
-        const response = await fetch(healthUrl, {
-          method: "GET",
-          signal: AbortSignal.any([
-            stopped.signal,
-            AbortSignal.timeout(Math.max(1, Math.min(requestTimeout, deadline - Date.now()))),
-          ]),
-        });
-        await response.body?.cancel();
-        if (response.ok) return;
-        lastStatus = response.status;
-        lastError = undefined;
-      } catch (error) {
-        if (stopped.signal.aborted) throw stopped.signal.reason;
-        lastError = error.message;
-      }
-
-      const remaining = deadline - Date.now();
-      if (remaining > 0) await setTimeout(Math.min(interval, remaining));
+  while (Date.now() < deadline) {
+    if (serverProcess.exitCode !== null) {
+      throw new Error(`Dev server exited prematurely with code ${serverProcess.exitCode}`);
     }
 
-    const details = [lastStatus && `HTTP ${lastStatus}`, lastError].filter(Boolean).join("; ");
-    throw new Error(`Timed out waiting for ${healthUrl}: ${details || "no response"}`);
-  } finally {
-    serverProcess.removeListener("exit", onExit);
-    serverProcess.removeListener("error", onError);
+    try {
+      const response = await fetch(healthUrl, { method: "GET" });
+      if (response.ok) {
+        return;
+      }
+    } catch (error) {
+      // continue until service responds
+    }
+
+    await setTimeout(interval);
   }
+
+  throw new Error(`Timed out waiting for ${healthUrl}`);
 };
 
 // `/` needs a web build in dist/; the health route answers without one.
@@ -202,7 +175,10 @@ const checkTestsMatch = () =>
     });
   });
 
-const runWithPreparedEnv = async (dataDirectory) => {
+const run = async () => {
+  if (!shouldUseUi) await checkTestsMatch();
+  const dataDirectory = await prepE2eEnv();
+
   // Tests run against the built app, not the Vite dev server: every test opens
   // a fresh browser, and a cold dev-server load fetches ~1,400 modules (1.7-7 s)
   // where the bundle takes about 1 s. `VITE_E2E` keeps the `?dir=` and `?swipe=`
@@ -219,13 +195,11 @@ const runWithPreparedEnv = async (dataDirectory) => {
   await Promise.all(folders.map((folder) => mkdir(folder, { recursive: true })));
   const servers = [];
 
-  let cleanupPromise;
-  const cleanup = () =>
-    (cleanupPromise ??= Promise.all(servers.map((server) => stopServer(server, "SIGTERM"))));
+  const cleanup = (signal = "SIGINT") =>
+    Promise.all(servers.map((server) => stopServer(server, signal)));
 
   const handleSignal = () => {
-    process.exitCode = 1;
-    cleanup().catch(console.error);
+    cleanup().catch(() => {});
   };
 
   process.once("SIGINT", handleSignal);
@@ -318,44 +292,12 @@ const runWithPreparedEnv = async (dataDirectory) => {
       failure ??= error;
     });
     if (failure) throw failure;
-  } catch (error) {
-    process.exitCode = 1;
-    throw error;
   } finally {
-    try {
-      await cleanup();
-    } catch (error) {
-      if (!process.exitCode) throw error;
-      console.error(error);
-    } finally {
-      process.removeListener("SIGINT", handleSignal);
-      process.removeListener("SIGTERM", handleSignal);
-      process.removeListener("exit", handleSignal);
-    }
+    await cleanup();
   }
 };
 
-const run = async () => {
-  if (!shouldUseUi) await checkTestsMatch();
-  const envPath = join(REPO_ROOT, ".env.web");
-  let originalEnv;
-  try {
-    originalEnv = await readFile(envPath, "utf8");
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-    originalEnv = await readFile(`${envPath}.example`, "utf8");
-  }
-  try {
-    await runWithPreparedEnv(await prepE2eEnv());
-  } finally {
-    await writeFile(envPath, originalEnv);
-  }
-};
-
-if (
-  process.argv[1] &&
-  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
-) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   run().catch((error) => {
     console.error(error);
     process.exitCode = 1;

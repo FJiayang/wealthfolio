@@ -67,10 +67,7 @@ export function ScopeSelector({
         type="button"
         role="checkbox"
         aria-checked={checked}
-        aria-label={t("settings:agentAccess.dialog_scope_aria", {
-          label,
-          description,
-        })}
+        aria-label={t("settings:agentAccess.dialog_scope_aria", { label, description })}
         disabled={disabled || locked}
         title={locked ? lockedTitle : description}
         onClick={() => onToggle(scope.key)}

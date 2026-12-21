@@ -221,11 +221,6 @@ impl AgentEnvironment for DriftEnv {
     {
         unreachable!("unused test service")
     }
-    fn entity_image_service(
-        &self,
-    ) -> Arc<dyn wealthfolio_core::entity_images::EntityImageServiceTrait> {
-        unreachable!("unused test service")
-    }
     fn events_service(&self) -> Arc<wealthfolio_spending::events::EventsService> {
         unreachable!("unused test service")
     }

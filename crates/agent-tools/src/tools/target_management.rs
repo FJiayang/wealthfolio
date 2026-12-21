@@ -76,58 +76,6 @@ business_tool!(SaveAllocationTargetWithWeights, SaveAllocationTargetWithWeightsA
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct ListAllocationTargetsArgs {}
-
-business_tool!(
-    ListAllocationTargets,
-    ListAllocationTargetsArgs,
-    "list_allocation_targets",
-    "Read saved allocation target configuration.",
-    json!({"type":"object","properties":{},"required":[]}),
-    [AgentScope::FinancialPlanningRead],
-    Read,
-    |env, args| {
-        let _ = args;
-        output(target_service(&env)?.list_targets()?)
-    }
-);
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct GetAllocationTargetArgs {
-    pub id: String,
-}
-
-business_tool!(
-    GetAllocationTarget,
-    GetAllocationTargetArgs,
-    "get_allocation_target",
-    "Read saved allocation target configuration.",
-    json!({"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}),
-    [AgentScope::FinancialPlanningRead],
-    Read,
-    |env, args| { output(target_service(&env)?.get_target(&args.id)?,) }
-);
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct ListAllocationTargetWeightsArgs {
-    pub target_id: String,
-}
-
-business_tool!(
-    ListAllocationTargetWeights,
-    ListAllocationTargetWeightsArgs,
-    "list_allocation_target_weights",
-    "Read saved allocation target configuration.",
-    json!({"type":"object","properties":{"targetId":{"type":"string"}},"required":["targetId"]}),
-    [AgentScope::FinancialPlanningRead],
-    Read,
-    |env, args| { output(target_service(&env)?.list_weights_for_target(&args.target_id)?,) }
-);
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ListTargetConstraintsArgs {
     pub target_id: String,
 }
@@ -156,27 +104,6 @@ business_tool!(SaveTargetConstraints, SaveTargetConstraintsArgs, "save_target_co
     json!({"type":"object","properties":{"targetId":{"type":"string"},"constraints":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"targetId":{"type":"string"},"subjectType":{"type":"string","enum":["asset","account"]},"subjectId":{"type":"string"},"effect":{"type":"string"},"action":{"type":"string"},"createdAt":{"type":"string"},"updatedAt":{"type":"string"}},"required":["id","targetId","subjectType","subjectId","effect","action","createdAt","updatedAt"]},"maxItems":100}},"required":["targetId","constraints"]}), [AgentScope::FinancialPlanningWrite], Write, |env, args| {
         if args.constraints.len() > 100 { return Err(AgentToolError::InvalidInput("At most 100 items per call".into())); }
         output(target_service(&env)?.save_target_constraints(&args.target_id, args.constraints).await?)
-    });
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct GetAllocationTargetDriftArgs {
-    pub target_id: String,
-    #[serde(default)]
-    pub include_holdings: Option<bool>,
-}
-
-business_tool!(GetAllocationTargetDrift, GetAllocationTargetDriftArgs, "get_allocation_target_drift",
-    "Calculate drift using the target saved scope (all, account or portfolio). Optionally include holding-level exposure. Does not change positions.",
-    json!({"type":"object","properties":{"targetId":{"type":"string"},"includeHoldings":{"type":"boolean"}},"required":["targetId"]}), [AgentScope::FinancialPlanningRead, AgentScope::HoldingsRead], Read, |env, args| {
-        let resolved = target_scope(&env, &args.target_id)?;
-        let service = env.drift_service().ok_or_else(|| AgentToolError::ExecutionFailed("Allocation service unavailable".into()))?;
-        let report = if args.include_holdings.unwrap_or(false) {
-            service.get_drift_report_with_holdings_for_target(&args.target_id, &resolved.account_ids, &env.base_currency(), &resolved.scope_id).await?
-        } else {
-            service.get_drift_report_for_target(&args.target_id, &resolved.account_ids, &env.base_currency(), &resolved.scope_id).await?
-        };
-        output(report)
     });
 
 #[derive(Deserialize)]
@@ -320,12 +247,8 @@ pub fn tools() -> Vec<Arc<dyn AgentTool>> {
         Arc::new(ArchiveAllocationTarget),
         Arc::new(SaveAllocationTargetWeights),
         Arc::new(SaveAllocationTargetWithWeights),
-        Arc::new(ListAllocationTargets),
-        Arc::new(GetAllocationTarget),
-        Arc::new(ListAllocationTargetWeights),
         Arc::new(ListTargetConstraints),
         Arc::new(SaveTargetConstraints),
-        Arc::new(GetAllocationTargetDrift),
         Arc::new(GenerateCalculatedAdjustments),
         Arc::new(CalculateAllocationWorksheet),
     ]
@@ -371,7 +294,7 @@ mod tests {
         .unwrap();
         assert_eq!(preview.lines[0].value, rust_decimal::Decimal::from(10));
         assert_eq!(preview.lines[0].account_id, None);
-        assert_eq!(tools().len(), 13);
+        assert_eq!(tools().len(), 9);
     }
 
     #[test]

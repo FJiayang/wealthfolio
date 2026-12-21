@@ -582,6 +582,12 @@ impl MarketDataProvider for FixtureProvider {
         if crate::provider::is_native_provider(self.id()) {
             return crate::provider::native::supports(self.id(), instrument);
         }
+        if self.id() != crate::provider::DATA_SOURCE_CUSTOM_SCRAPER
+            && self.id() != crate::provider::DATA_SOURCE_IFIND
+            && matches!(instrument, crate::InstrumentId::Equity { ticker, .. } if ticker.starts_with("FUND:"))
+        {
+            return false;
+        }
         self.capabilities().supports_instrument(instrument)
     }
     fn id(&self) -> &'static str {

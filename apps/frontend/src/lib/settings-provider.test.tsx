@@ -333,18 +333,3 @@ it("applies a Dynamic Type change when the app comes back to the foreground", as
     visibility.mockRestore();
   }
 });
-
-it.each(["green-up", "red-up", "red-up-blue-down"])(
-  "applies the upstream %s gain-colour contract",
-  async (gainColors) => {
-    mocks.platform.mockResolvedValue({ os: "linux", is_mobile: false, is_desktop: true });
-    settings.gainColors = gainColors;
-    const original = structuredClone(settings);
-    render(<SettingsProvider>content</SettingsProvider>);
-    await waitFor(() =>
-      expect(document.documentElement).toHaveAttribute("data-gain-colors", gainColors),
-    );
-    expect(localStorage.getItem("wealthfolio-gain-colors")).toBe(gainColors);
-    expect(settings).toEqual(original);
-  },
-);

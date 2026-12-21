@@ -262,21 +262,11 @@ export const FileDropzone = ({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      role={!file ? "button" : undefined}
-      tabIndex={!file && !isLoading ? 0 : undefined}
-      aria-label={!file ? t("activity:import.upload.clickToUpload") : undefined}
-      onKeyDown={(event) => {
-        if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
-          event.preventDefault();
-          handleClick();
-        }
-      }}
       onClick={handleClick}
     >
       <input
         type="file"
         ref={fileInputRef}
-        onClick={(event) => event.stopPropagation()}
         onChange={handleFileInputChange}
         className="hidden"
         accept={pickerAccept}

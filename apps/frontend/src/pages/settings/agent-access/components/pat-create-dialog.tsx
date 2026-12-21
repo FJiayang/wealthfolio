@@ -109,13 +109,7 @@ export function PatCreateDialog({
         ? undefined
         : new Date(Date.now() + Number(expiry) * 24 * 60 * 60 * 1000).toISOString();
     try {
-      setNewToken(
-        await onCreate({
-          name: name.trim(),
-          expiresAt,
-          scopes: selectedScopes,
-        }),
-      );
+      setNewToken(await onCreate({ name: name.trim(), expiresAt, scopes: selectedScopes }));
     } catch (_error) {
       // Error toast is handled by the mutation; keep the dialog open.
     }

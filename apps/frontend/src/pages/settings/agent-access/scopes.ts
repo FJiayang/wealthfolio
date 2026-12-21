@@ -39,14 +39,6 @@ export interface ScopeMeta {
 
 /** Available scopes; only read scopes are selected by default. */
 export const SCOPES: ScopeMeta[] = [
-  { key: "assets:write", i18n: "assets_write", group: "write" },
-  {
-    key: "financial-planning:write",
-    i18n: "financial_planning_write",
-    group: "write",
-  },
-  { key: "market-data:read", i18n: "market_data_read", group: "read" },
-  { key: "spending:read", i18n: "spending_read", group: "read" },
   { key: "accounts:read", i18n: "accounts_read", group: "read" },
   { key: "holdings:read", i18n: "holdings_read", group: "read" },
   { key: "performance:read", i18n: "performance_read", group: "read" },
@@ -58,6 +50,8 @@ export const SCOPES: ScopeMeta[] = [
   },
   { key: "health:read", i18n: "health_read", group: "read" },
   { key: "classification:read", i18n: "classification_read", group: "read" },
+  { key: "spending:read", i18n: "spending_read", group: "read" },
+  { key: "market-data:read", i18n: "market_data_read", group: "read" },
   { key: "activities:draft", i18n: "activities_draft", group: "write" },
   { key: "activities:write", i18n: "activities_write", group: "write" },
   {
@@ -72,6 +66,12 @@ export const SCOPES: ScopeMeta[] = [
   { key: "budget:write", i18n: "budget_write", group: "write" },
   { key: "accounts:write", i18n: "accounts_write", group: "write" },
   { key: "holdings:write", i18n: "holdings_write", group: "write" },
+  { key: "assets:write", i18n: "assets_write", group: "write" },
+  {
+    key: "financial-planning:write",
+    i18n: "financial_planning_write",
+    group: "write",
+  },
 ];
 
 /** Read-only preset for newly created tokens. */
@@ -126,16 +126,6 @@ export const SCOPE_PRESETS: ScopePreset[] = [
     ],
   },
 ];
-
-const RETIRED_SCOPES = new Set([
-  "trade-instructions:read",
-  "trade-instructions:write",
-  "trade-instructions:create",
-]);
-
-export function visibleTokenScopes(scopes: string[]): string[] {
-  return scopes.filter((scope) => !RETIRED_SCOPES.has(scope));
-}
 
 const SCOPE_I18N = new Map(SCOPES.map((scope) => [scope.key, scope.i18n]));
 

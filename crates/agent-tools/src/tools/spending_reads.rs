@@ -322,16 +322,8 @@ impl AgentTool for GetBudget {
     fn access_level(&self) -> AgentToolAccess {
         AgentToolAccess::Read
     }
-    // Keep the fork's audit privacy boundary for the replaced public tool.
     fn sanitize_args_for_audit(&self, _: &Value) -> Value {
-        Value::Null
-    }
-
-    fn sanitize_error_for_audit(&self, error: &AgentToolError) -> String {
-        match error {
-            AgentToolError::ScopeDenied { .. } => error.to_string(),
-            _ => "Business tool failed; details omitted from audit".into(),
-        }
+        json!({})
     }
     async fn call(
         &self,
@@ -520,16 +512,8 @@ impl AgentTool for GetSpendingReport {
     fn access_level(&self) -> AgentToolAccess {
         AgentToolAccess::Read
     }
-    // Keep the fork's audit privacy boundary for the replaced public tool.
     fn sanitize_args_for_audit(&self, _: &Value) -> Value {
-        Value::Null
-    }
-
-    fn sanitize_error_for_audit(&self, error: &AgentToolError) -> String {
-        match error {
-            AgentToolError::ScopeDenied { .. } => error.to_string(),
-            _ => "Business tool failed; details omitted from audit".into(),
-        }
+        json!({"report":"[redacted]"})
     }
     async fn call(
         &self,
@@ -579,16 +563,8 @@ impl AgentTool for GetSpendingInsight {
     fn access_level(&self) -> AgentToolAccess {
         AgentToolAccess::Read
     }
-    // Keep the fork's audit privacy boundary for the replaced public tool.
     fn sanitize_args_for_audit(&self, _: &Value) -> Value {
-        Value::Null
-    }
-
-    fn sanitize_error_for_audit(&self, error: &AgentToolError) -> String {
-        match error {
-            AgentToolError::ScopeDenied { .. } => error.to_string(),
-            _ => "Business tool failed; details omitted from audit".into(),
-        }
+        json!({"insight":"[redacted]"})
     }
     async fn call(
         &self,
@@ -657,16 +633,8 @@ impl AgentTool for GetEventSpendingSummaries {
     fn access_level(&self) -> AgentToolAccess {
         AgentToolAccess::Read
     }
-    // Keep the fork's audit privacy boundary for the replaced public tool.
     fn sanitize_args_for_audit(&self, _: &Value) -> Value {
-        Value::Null
-    }
-
-    fn sanitize_error_for_audit(&self, error: &AgentToolError) -> String {
-        match error {
-            AgentToolError::ScopeDenied { .. } => error.to_string(),
-            _ => "Business tool failed; details omitted from audit".into(),
-        }
+        json!({})
     }
     async fn call(
         &self,

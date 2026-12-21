@@ -19,8 +19,10 @@ Git tag alone does not establish Docker image availability.
   Back up the database before upgrading. Asset logos move to shared image
   storage, and account performance gains account-currency valuations.
 - Existing agent tokens retain their grants. Configuring public custom feeds
-  requires the new `market-data:configure` permission. Legacy asset logo tools
-  continue to expose only asset logos.
+  requires the new `market-data:configure` permission. Duplicate/legacy fork MCP
+  tools (including asset-logo shims, account/asset/snapshot/target/FX
+  duplicates, and retired `trade-instructions:*` scope compatibility) are
+  removed in favor of upstream v3.14.0 tools and validations.
 - Benchmark comparisons use locally saved prices across charts. Fetch missing
   history manually or let the daily update fill it.
 

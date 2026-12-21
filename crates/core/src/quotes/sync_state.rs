@@ -1059,4 +1059,39 @@ mod tests {
 
         assert_eq!(end, today, "New category should always end at today");
     }
+
+    #[test]
+    fn for_settings_change_returns_none_when_nothing_changed() {
+        assert_eq!(MarketSyncMode::for_settings_change(false, false), None);
+    }
+
+    #[test]
+    fn for_settings_change_returns_none_sync_for_timezone_only_change() {
+        assert_eq!(
+            MarketSyncMode::for_settings_change(false, true),
+            Some(MarketSyncMode::None)
+        );
+    }
+
+    #[test]
+    fn for_settings_change_backfills_for_base_currency_only_change() {
+        assert_eq!(
+            MarketSyncMode::for_settings_change(true, false),
+            Some(MarketSyncMode::BackfillHistory {
+                asset_ids: None,
+                days: super::super::DEFAULT_HISTORY_DAYS,
+            })
+        );
+    }
+
+    #[test]
+    fn for_settings_change_prefers_base_currency_when_both_changed() {
+        assert_eq!(
+            MarketSyncMode::for_settings_change(true, true),
+            Some(MarketSyncMode::BackfillHistory {
+                asset_ids: None,
+                days: super::super::DEFAULT_HISTORY_DAYS,
+            })
+        );
+    }
 }

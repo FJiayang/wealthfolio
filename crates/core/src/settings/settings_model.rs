@@ -8,14 +8,16 @@ use std::collections::BTreeMap;
 pub const INSIGHTS_OVERVIEW_LAYOUT_KEY: &str = "insights_overview_layout";
 pub const MARKET_DATA_SYNC_TIME_KEY: &str = "market_data_sync_time";
 pub const MARKET_DATA_SYNC_TIMEZONE_KEY: &str = "market_data_sync_timezone";
+pub const DEFAULT_MARKET_DATA_SYNC_TIME: &str = "22:00";
+pub const DEFAULT_MARKET_DATA_SYNC_TIMEZONE: &str = "Asia/Shanghai";
 pub const MARKET_DATA_AUTO_SYNC_LAST_ATTEMPT_KEY: &str = "market_data_auto_sync_last_attempt_at";
 pub const MARKET_DATA_BENCHMARK_IDS_KEY: &str = "market_data_benchmark_ids";
 
 fn default_market_data_sync_time() -> String {
-    "22:00".into()
+    DEFAULT_MARKET_DATA_SYNC_TIME.into()
 }
 fn default_market_data_sync_timezone() -> String {
-    "Asia/Shanghai".into()
+    DEFAULT_MARKET_DATA_SYNC_TIMEZONE.into()
 }
 
 pub fn validate_market_data_sync_time(value: &str) -> crate::errors::Result<()> {

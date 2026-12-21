@@ -13,6 +13,7 @@ use wealthfolio_core::settings::{
     validate_market_data_sync_time, validate_market_data_sync_timezone,
     validate_provider_request_timezone, Settings, SettingsRepositoryTrait, SettingsUpdate,
     CURRENCY_FORMATTING_REGIONS_KEY, DEFAULT_FONT, DEFAULT_GAIN_COLORS,
+    DEFAULT_MARKET_DATA_SYNC_TIME, DEFAULT_MARKET_DATA_SYNC_TIMEZONE,
     DEFAULT_PROVIDER_REQUEST_TIMEZONE, DEFAULT_RETURN_METRIC, DEFAULT_THEME_ID, GAIN_COLORS,
     GAIN_COLORS_KEY, INSIGHTS_OVERVIEW_LAYOUT_KEY, MARKET_DATA_SYNC_TIMEZONE_KEY,
     MARKET_DATA_SYNC_TIME_KEY, PROVIDER_REQUEST_TIMEZONE_KEY, RISK_FREE_RATE_PERCENT_KEY,
@@ -345,6 +346,8 @@ impl SettingsRepositoryTrait for SettingsRepository {
                     "font" => DEFAULT_FONT,
                     "language" => "en",
                     "timezone" => "",
+                    MARKET_DATA_SYNC_TIME_KEY => DEFAULT_MARKET_DATA_SYNC_TIME,
+                    MARKET_DATA_SYNC_TIMEZONE_KEY => DEFAULT_MARKET_DATA_SYNC_TIMEZONE,
                     PROVIDER_REQUEST_TIMEZONE_KEY => DEFAULT_PROVIDER_REQUEST_TIMEZONE,
                     "onboarding_completed" => "false",
                     "auto_update_check_enabled" => "true",
@@ -364,8 +367,15 @@ impl SettingsRepositoryTrait for SettingsRepository {
         setting_key_param: &str,
         setting_value_param: &str,
     ) -> Result<()> {
-        if setting_key_param == PROVIDER_REQUEST_TIMEZONE_KEY {
-            validate_provider_request_timezone(setting_value_param)?;
+        match setting_key_param {
+            PROVIDER_REQUEST_TIMEZONE_KEY => {
+                validate_provider_request_timezone(setting_value_param)?
+            }
+            MARKET_DATA_SYNC_TIME_KEY => validate_market_data_sync_time(setting_value_param)?,
+            MARKET_DATA_SYNC_TIMEZONE_KEY => {
+                validate_market_data_sync_timezone(setting_value_param)?
+            }
+            _ => {}
         }
         let key = setting_key_param.to_string();
         let value = setting_value_param.to_string();

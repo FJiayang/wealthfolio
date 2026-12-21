@@ -85,11 +85,6 @@ pub trait AgentTool: Send + Sync {
         args.clone()
     }
 
-    /// Errors can include user-supplied patterns or values; redact them for audit storage.
-    fn sanitize_error_for_audit(&self, error: &AgentToolError) -> String {
-        error.to_string()
-    }
-
     /// Execute the tool against the environment.
     async fn call(
         &self,

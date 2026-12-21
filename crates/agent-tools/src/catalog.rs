@@ -530,12 +530,6 @@ mod tests {
             unimplemented!("unused test service")
         }
 
-        fn entity_image_service(
-            &self,
-        ) -> Arc<dyn wealthfolio_core::entity_images::EntityImageServiceTrait> {
-            unimplemented!("unused test service")
-        }
-
         fn events_service(&self) -> Arc<wealthfolio_spending::events::EventsService> {
             unimplemented!("unused test service")
         }
@@ -1734,11 +1728,8 @@ mod business_catalog_tests {
             "create_goal",
             "save_goal_plan",
             "save_allocation_target_with_weights",
-            "get_allocation_target_drift",
             "generate_calculated_adjustments",
             "calculate_allocation_worksheet",
-            "prepare_holdings_import",
-            "commit_holdings_import",
             "commit_budget_change",
         ] {
             assert!(mcp.get(required).is_some(), "missing {required}");
@@ -1805,17 +1796,9 @@ mod business_catalog_tests {
         }
     }
     #[test]
-    fn business_audit_omits_financial_inputs_and_error_details() {
+    fn business_audit_omits_financial_inputs() {
         let catalog = AgentToolCatalog::mcp_catalog();
         let business_tools = [
-            vec![
-                Arc::new(crate::tools::ListCategorizationRules) as Arc<dyn AgentTool>,
-                Arc::new(crate::tools::RerunCategorizationRules),
-                Arc::new(crate::tools::spending_reads::GetBudget),
-                Arc::new(crate::tools::spending_reads::GetSpendingReport),
-                Arc::new(crate::tools::spending_reads::GetSpendingInsight),
-                Arc::new(crate::tools::spending_reads::GetEventSpendingSummaries),
-            ],
             crate::tools::account_management::tools(),
             crate::tools::asset_management::tools(),
             crate::tools::holdings_management::tools(),
@@ -1834,9 +1817,6 @@ mod business_catalog_tests {
                 tool.sanitize_args_for_audit(&serde_json::json!({"input":private})),
                 serde_json::Value::Null
             );
-            assert!(!tool
-                .sanitize_error_for_audit(&AgentToolError::ExecutionFailed(private.into()))
-                .contains(private));
         }
     }
 

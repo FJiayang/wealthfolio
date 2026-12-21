@@ -10,7 +10,6 @@ macro_rules! unreachable_services {
         $crate::tools::test_support::unreachable_services!(@each
             provider_request_service: wealthfolio_core::quotes::request_counts::ProviderRequestService,
             allocation_worksheet_service: dyn wealthfolio_core::portfolio::allocation_targets::AllocationWorksheetServiceTrait,
-            entity_image_service: dyn wealthfolio_core::entity_images::EntityImageServiceTrait,
             events_service: wealthfolio_spending::events::EventsService,
             spending_settings_service: wealthfolio_spending::settings::SpendingSettingsService,
             account_service: dyn wealthfolio_core::accounts::AccountServiceTrait,

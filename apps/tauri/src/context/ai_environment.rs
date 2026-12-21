@@ -78,7 +78,6 @@ pub struct TauriAiEnvironment {
     allocation_worksheet_service:
         Arc<dyn wealthfolio_core::portfolio::allocation_targets::AllocationWorksheetServiceTrait>,
     snapshot_service: Arc<dyn SnapshotServiceTrait + Send + Sync>,
-    entity_image_service: Arc<dyn wealthfolio_core::entity_images::EntityImageServiceTrait>,
     budget_service: Arc<wealthfolio_spending::budget::BudgetService>,
     events_service: Arc<wealthfolio_spending::events::EventsService>,
     spending_settings_service: Arc<wealthfolio_spending::settings::SpendingSettingsService>,
@@ -126,7 +125,6 @@ impl TauriAiEnvironment {
             dyn wealthfolio_core::portfolio::allocation_targets::AllocationWorksheetServiceTrait,
         >,
         snapshot_service: Arc<dyn SnapshotServiceTrait + Send + Sync>,
-        entity_image_service: Arc<dyn wealthfolio_core::entity_images::EntityImageServiceTrait>,
         budget_service: Arc<wealthfolio_spending::budget::BudgetService>,
         events_service: Arc<wealthfolio_spending::events::EventsService>,
         spending_settings_service: Arc<wealthfolio_spending::settings::SpendingSettingsService>,
@@ -149,7 +147,6 @@ impl TauriAiEnvironment {
             provider_request_service,
             allocation_worksheet_service,
             snapshot_service,
-            entity_image_service,
             budget_service,
             events_service,
             spending_settings_service,
@@ -282,12 +279,6 @@ impl AgentEnvironment for TauriAiEnvironment {
     ) -> Arc<dyn wealthfolio_core::portfolio::allocation_targets::AllocationWorksheetServiceTrait>
     {
         self.allocation_worksheet_service.clone()
-    }
-
-    fn entity_image_service(
-        &self,
-    ) -> Arc<dyn wealthfolio_core::entity_images::EntityImageServiceTrait> {
-        self.entity_image_service.clone()
     }
 
     fn budget_service(&self) -> Arc<dyn wealthfolio_spending::budget::BudgetServiceTrait> {

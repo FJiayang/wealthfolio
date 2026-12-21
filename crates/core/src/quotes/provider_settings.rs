@@ -33,9 +33,6 @@ pub struct MarketDataProviderSetting {
     pub capabilities: Option<ProviderCapabilities>,
     /// 'builtin' or 'custom'
     pub provider_type: Option<String>,
-    /// Non-secret provider configuration, persisted in the existing config column.
-    #[serde(skip)]
-    pub config: Option<String>,
 }
 
 /// Provider capabilities - what a provider supports.

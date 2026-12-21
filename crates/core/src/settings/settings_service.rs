@@ -3,8 +3,10 @@ use crate::errors::{DatabaseError, Error, Result};
 use crate::fx::currency::get_normalization_rule;
 use crate::fx::FxServiceTrait;
 use crate::settings::{
-    risk_free_rate_from_percent, validate_provider_request_timezone, Settings, SettingsUpdate,
-    GAIN_COLORS, PROVIDER_REQUEST_TIMEZONE_KEY,
+    risk_free_rate_from_percent, validate_market_data_sync_time,
+    validate_market_data_sync_timezone, validate_provider_request_timezone, Settings,
+    SettingsUpdate, GAIN_COLORS, MARKET_DATA_SYNC_TIMEZONE_KEY, MARKET_DATA_SYNC_TIME_KEY,
+    PROVIDER_REQUEST_TIMEZONE_KEY,
 };
 use crate::utils::time_utils::canonicalize_timezone;
 use async_trait::async_trait;
@@ -360,8 +362,11 @@ impl SettingsServiceTrait for SettingsService {
     }
 
     async fn set_setting_value(&self, key: &str, value: &str) -> Result<()> {
-        if key == PROVIDER_REQUEST_TIMEZONE_KEY {
-            validate_provider_request_timezone(value)?;
+        match key {
+            PROVIDER_REQUEST_TIMEZONE_KEY => validate_provider_request_timezone(value)?,
+            MARKET_DATA_SYNC_TIME_KEY => validate_market_data_sync_time(value)?,
+            MARKET_DATA_SYNC_TIMEZONE_KEY => validate_market_data_sync_timezone(value)?,
+            _ => {}
         }
         self.settings_repository.update_setting(key, value).await
     }
