@@ -45,9 +45,16 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPOSITORY: ${{ github.repository }}
         run: |
           git diff --no-renames --name-only -z "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/changed-files"
-          python3 .github/scripts/ci_changes.py < "$RUNNER_TEMP/changed-files" >> "$GITHUB_OUTPUT"
+          python3 .github/scripts/ci_changes.py < "$RUNNER_TEMP/changed-files" | \
+            if [ "$REPOSITORY" = "FJiayang/wealthfolio" ]; then
+              # This fork only deploys the Linux Web/Docker runtime; skip mobile compile checks.
+              sed -e 's/^android=true$/android=false/' -e 's/^ios=true$/ios=false/'
+            else
+              cat
+            fi >> "$GITHUB_OUTPUT"
 
   frontend-guards:
     # Fast Node-only checks that require no pnpm install; folded into one job

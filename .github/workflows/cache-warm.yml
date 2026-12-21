@@ -41,6 +41,8 @@ concurrency:
 
 jobs:
   warm-desktop:
+    # This fork only deploys the Linux Web/Docker server; skip native desktop release cache warming.
+    if: github.repository != 'FJiayang/wealthfolio' || github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:

@@ -170,8 +170,14 @@ identify fork builds. Existing web update checks still query the upstream update
 service and cannot discover fork revisions. Native updater endpoints, public
 keys, and signing identities also remain upstream's. Automatic signed native
 releases are disabled for fork tags; manual native workflows still require
-appropriate credentials. This policy does not establish a fork-native update
-channel, change signing identity, or change data/storage compatibility.
+appropriate credentials. Because this fork deploys only the Linux Web/Docker
+server, fork PR and cache-warm workflows skip Android/iOS compile checks, Tauri
+native secret-store checks, desktop release cache warming, and macOS/Windows
+legs of `http-client-policy` and `server-secret-store` (keeping full Linux,
+frontend, addon-sandbox, Docker, and release-policy validation; manual
+`workflow_dispatch` runs remain available when needed). This policy does not
+establish a fork-native update channel, change signing identity, or change
+data/storage compatibility.
 
 Architecture impact: only release validation, image publication metadata, and
 maintenance documentation change. Runtime networking, persistence, provider
