@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   refetchCurrent: vi.fn(),
   reportQuery: vi.fn(),
   chartRows: [] as Record<string, unknown>[],
+  toReviewPeriod: {},
+  recentProps: {} as Record<string, unknown>,
 }));
 
 function report(year: number, outflow: number): MonthlyReport {
@@ -52,7 +54,10 @@ vi.mock("../hooks/use-spending-report", () => ({
 vi.mock("../hooks/use-budget", () => ({ useBudget: () => ({ data: undefined }) }));
 vi.mock("../hooks/use-cash-activities", () => ({
   useCashActivities: () => ({ data: [] }),
-  useUncategorizedCount: () => ({ data: 0 }),
+  useToReviewCount: (startDate: string, endDate: string) => {
+    mocks.toReviewPeriod = { startDate, endDate };
+    return { data: 3 };
+  },
 }));
 vi.mock("../hooks/use-categorization-rules", () => ({
   useCategorizationRules: () => ({ data: [], isLoading: false }),
@@ -61,7 +66,12 @@ vi.mock("@/pages/dashboard/balance", () => ({ default: () => null }));
 vi.mock("./budget-line-chart-card", () => ({ BudgetLineChartCard: () => null }));
 vi.mock("./cash-flow-strip", () => ({ CashFlowStrip: () => null }));
 vi.mock("./events-card", () => ({ EventsCard: () => null }));
-vi.mock("./recent-activity-card", () => ({ RecentActivityCard: () => null }));
+vi.mock("./recent-activity-card", () => ({
+  RecentActivityCard: (props: Record<string, unknown>) => {
+    mocks.recentProps = props;
+    return null;
+  },
+}));
 vi.mock("./spending-delta-line", () => ({ SpendingDeltaLine: () => null }));
 vi.mock("./spending-period-toggle", () => ({ SpendingPeriodSelector: () => null }));
 vi.mock("recharts", async (importOriginal) => ({
@@ -135,6 +145,21 @@ it("shows both amounts and their difference, and opens the prior bucket's exact 
   );
 });
 
+it("counts and links what to review in the period shown", () => {
+  setup();
+  expect(mocks.reportQuery.mock.calls.map(([request]) => request)).toContainEqual(
+    expect.objectContaining(mocks.toReviewPeriod),
+  );
+  expect(mocks.toReviewPeriod).toMatchObject({
+    startDate: expect.stringMatching(/^2025-01-01/),
+    endDate: expect.stringMatching(/^2025-12-31/),
+  });
+  expect(mocks.recentProps).toMatchObject({
+    toReviewCount: 3,
+    toReviewHref: "/activities?tab=spending&status=to_review&from=2025-01-01&to=2025-12-31",
+  });
+});
+
 it("masks selected, prior and difference amounts when balances are hidden", () => {
   localStorage.setItem("privacy-settings", "true");
   setup();
@@ -193,6 +218,41 @@ it("preserves the prior calendar block for an Insights window shared with Spendi
     expect.objectContaining({
       startDate: "2026-01-01T00:00:00.000Z",
       endDate: "2026-03-31T23:59:59.999Z",
+    }),
+  );
+});
+
+it("compares this month so far with the same days of last month", () => {
+  localStorage.setItem("dashboard-period", JSON.stringify({ kind: "spending", code: "MTD" }));
+  setup();
+  expect(mocks.reportQuery).toHaveBeenCalledWith(
+    expect.objectContaining({
+      startDate: "2026-10-01T00:00:00.000Z",
+      endDate: "2026-10-08T23:59:59.999Z",
+    }),
+  );
+});
+
+it("stops this month's comparison at the end of a shorter last month", () => {
+  vi.setSystemTime(new Date("2026-03-30T12:00:00Z"));
+  localStorage.setItem("dashboard-period", JSON.stringify({ kind: "spending", code: "MTD" }));
+  setup();
+  expect(mocks.reportQuery).toHaveBeenCalledWith(
+    expect.objectContaining({
+      startDate: "2026-02-01T00:00:00.000Z",
+      endDate: "2026-02-28T23:59:59.999Z",
+    }),
+  );
+});
+
+it("compares a whole February with the whole of January", () => {
+  vi.setSystemTime(new Date("2026-02-28T12:00:00Z"));
+  localStorage.setItem("dashboard-period", JSON.stringify({ kind: "spending", code: "MTD" }));
+  setup();
+  expect(mocks.reportQuery).toHaveBeenCalledWith(
+    expect.objectContaining({
+      startDate: "2026-01-01T00:00:00.000Z",
+      endDate: "2026-01-31T23:59:59.999Z",
     }),
   );
 });

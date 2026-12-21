@@ -22,7 +22,11 @@ use wealthfolio_core::{
     limits::ContributionLimitServiceTrait,
     lots::LotRepositoryTrait,
     performance::PerformanceServiceTrait,
-    portfolio::{net_worth::NetWorthServiceTrait, snapshot::SnapshotServiceTrait},
+    portfolio::{
+        allocation_targets::{AllocationTargetServiceTrait, DriftServiceTrait},
+        net_worth::NetWorthServiceTrait,
+        snapshot::SnapshotServiceTrait,
+    },
     portfolios::PortfolioServiceTrait,
     quotes::{MarketSyncMode, QuoteServiceTrait},
     secrets::SecretStore,
@@ -71,13 +75,10 @@ pub struct TauriAiEnvironment {
     cash_activity_service: Arc<CashActivityService>,
     activity_taxonomy_assignment_service: Arc<ActivityTaxonomyAssignmentService>,
     categorization_rules_service: Arc<CategorizationRulesService>,
-    allocation_target_service:
-        Arc<dyn wealthfolio_core::portfolio::allocation_targets::AllocationTargetServiceTrait>,
-    drift_service: Arc<dyn wealthfolio_core::portfolio::allocation_targets::DriftServiceTrait>,
     allocation_worksheet_service:
         Arc<dyn wealthfolio_core::portfolio::allocation_targets::AllocationWorksheetServiceTrait>,
     snapshot_service: Arc<dyn SnapshotServiceTrait + Send + Sync>,
-    asset_logo_service: Arc<dyn wealthfolio_core::assets::AssetLogoServiceTrait>,
+    entity_image_service: Arc<dyn wealthfolio_core::entity_images::EntityImageServiceTrait>,
     budget_service: Arc<wealthfolio_spending::budget::BudgetService>,
     events_service: Arc<wealthfolio_spending::events::EventsService>,
     spending_settings_service: Arc<wealthfolio_spending::settings::SpendingSettingsService>,
@@ -88,6 +89,10 @@ pub struct TauriAiEnvironment {
     portfolio_jobs: PortfolioJobBinding,
     fx_service: Arc<dyn FxServiceTrait + Send + Sync>,
     alternative_asset_service: Arc<dyn AlternativeAssetServiceTrait + Send + Sync>,
+    allocation_target_service: Arc<dyn AllocationTargetServiceTrait>,
+    drift_service: Arc<dyn DriftServiceTrait>,
+    payee_service: Arc<wealthfolio_spending::payees::PayeeService>,
+    subscription_service: Arc<wealthfolio_spending::recurring::SubscriptionService>,
 }
 
 impl TauriAiEnvironment {
@@ -117,15 +122,11 @@ impl TauriAiEnvironment {
         cash_activity_service: Arc<CashActivityService>,
         activity_taxonomy_assignment_service: Arc<ActivityTaxonomyAssignmentService>,
         categorization_rules_service: Arc<CategorizationRulesService>,
-        allocation_target_service: Arc<
-            dyn wealthfolio_core::portfolio::allocation_targets::AllocationTargetServiceTrait,
-        >,
-        drift_service: Arc<dyn wealthfolio_core::portfolio::allocation_targets::DriftServiceTrait>,
         allocation_worksheet_service: Arc<
             dyn wealthfolio_core::portfolio::allocation_targets::AllocationWorksheetServiceTrait,
         >,
         snapshot_service: Arc<dyn SnapshotServiceTrait + Send + Sync>,
-        asset_logo_service: Arc<dyn wealthfolio_core::assets::AssetLogoServiceTrait>,
+        entity_image_service: Arc<dyn wealthfolio_core::entity_images::EntityImageServiceTrait>,
         budget_service: Arc<wealthfolio_spending::budget::BudgetService>,
         events_service: Arc<wealthfolio_spending::events::EventsService>,
         spending_settings_service: Arc<wealthfolio_spending::settings::SpendingSettingsService>,
@@ -139,14 +140,16 @@ impl TauriAiEnvironment {
         portfolio_jobs: PortfolioJobBinding,
         fx_service: Arc<dyn FxServiceTrait + Send + Sync>,
         alternative_asset_service: Arc<dyn AlternativeAssetServiceTrait + Send + Sync>,
+        allocation_target_service: Arc<dyn AllocationTargetServiceTrait>,
+        drift_service: Arc<dyn DriftServiceTrait>,
+        payee_service: Arc<wealthfolio_spending::payees::PayeeService>,
+        subscription_service: Arc<wealthfolio_spending::recurring::SubscriptionService>,
     ) -> Self {
         Self {
             provider_request_service,
-            allocation_target_service,
-            drift_service,
             allocation_worksheet_service,
             snapshot_service,
-            asset_logo_service,
+            entity_image_service,
             budget_service,
             events_service,
             spending_settings_service,
@@ -180,6 +183,10 @@ impl TauriAiEnvironment {
             portfolio_jobs,
             fx_service,
             alternative_asset_service,
+            allocation_target_service,
+            drift_service,
+            payee_service,
+            subscription_service,
         }
     }
 }
@@ -270,19 +277,6 @@ impl AgentEnvironment for TauriAiEnvironment {
     fn categorization_rules_service(&self) -> Arc<dyn CategorizationRulesServiceTrait> {
         self.categorization_rules_service.clone()
     }
-    fn allocation_target_service(
-        &self,
-    ) -> Arc<dyn wealthfolio_core::portfolio::allocation_targets::AllocationTargetServiceTrait>
-    {
-        self.allocation_target_service.clone()
-    }
-
-    fn drift_service(
-        &self,
-    ) -> Arc<dyn wealthfolio_core::portfolio::allocation_targets::DriftServiceTrait> {
-        self.drift_service.clone()
-    }
-
     fn allocation_worksheet_service(
         &self,
     ) -> Arc<dyn wealthfolio_core::portfolio::allocation_targets::AllocationWorksheetServiceTrait>
@@ -290,8 +284,10 @@ impl AgentEnvironment for TauriAiEnvironment {
         self.allocation_worksheet_service.clone()
     }
 
-    fn asset_logo_service(&self) -> Arc<dyn wealthfolio_core::assets::AssetLogoServiceTrait> {
-        self.asset_logo_service.clone()
+    fn entity_image_service(
+        &self,
+    ) -> Arc<dyn wealthfolio_core::entity_images::EntityImageServiceTrait> {
+        self.entity_image_service.clone()
     }
 
     fn budget_service(&self) -> Arc<dyn wealthfolio_spending::budget::BudgetServiceTrait> {
@@ -328,6 +324,20 @@ impl AgentEnvironment for TauriAiEnvironment {
         self.custom_provider_service.get_all()
     }
 
+    fn custom_provider_service(&self) -> Option<Arc<CustomProviderService>> {
+        Some(self.custom_provider_service.clone())
+    }
+
+    fn payee_service(&self) -> Option<Arc<wealthfolio_spending::payees::PayeeService>> {
+        Some(self.payee_service.clone())
+    }
+
+    fn subscription_service(
+        &self,
+    ) -> Option<Arc<wealthfolio_spending::recurring::SubscriptionService>> {
+        Some(self.subscription_service.clone())
+    }
+
     async fn request_portfolio_job(&self, mode: MarketSyncMode) -> wealthfolio_core::Result<()> {
         let unavailable = || {
             wealthfolio_core::Error::Unexpected(
@@ -356,15 +366,26 @@ impl AgentEnvironment for TauriAiEnvironment {
         Some(self.alternative_asset_service.clone())
     }
 
+    fn allocation_target_service(&self) -> Option<Arc<dyn AllocationTargetServiceTrait>> {
+        Some(self.allocation_target_service.clone())
+    }
+
+    fn drift_service(&self) -> Option<Arc<dyn DriftServiceTrait>> {
+        Some(self.drift_service.clone())
+    }
+
     async fn run_health_checks(&self) -> wealthfolio_core::Result<HealthStatus> {
-        let configured_timezone = self
-            .timezone
-            .read()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .clone();
+        let read_settings = || {
+            let timezone = self
+                .timezone
+                .read()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .clone();
+            (self.base_currency(), Some(timezone))
+        };
         self.health_service
             .run_full_checks(
-                &self.base_currency(),
+                &read_settings,
                 self.account_service.clone(),
                 self.holdings_service.clone(),
                 self.quote_service.clone(),
@@ -374,7 +395,6 @@ impl AgentEnvironment for TauriAiEnvironment {
                 self.snapshot_service.clone(),
                 self.activity_service.clone(),
                 self.lot_repository.clone(),
-                Some(configured_timezone.as_str()),
                 None,
             )
             .await

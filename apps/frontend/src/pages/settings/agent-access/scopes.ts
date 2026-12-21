@@ -21,6 +21,7 @@ export type ScopeKey =
   | "classification:suggest"
   | "classification:write"
   | "market-data:write"
+  | "market-data:configure"
   | "accounts:write"
   | "assets:write"
   | "holdings:write"
@@ -46,8 +47,6 @@ export const SCOPES: ScopeMeta[] = [
   },
   { key: "market-data:read", i18n: "market_data_read", group: "read" },
   { key: "spending:read", i18n: "spending_read", group: "read" },
-  { key: "spending:write", i18n: "spending_write", group: "write" },
-
   { key: "accounts:read", i18n: "accounts_read", group: "read" },
   { key: "holdings:read", i18n: "holdings_read", group: "read" },
   { key: "performance:read", i18n: "performance_read", group: "read" },
@@ -68,6 +67,8 @@ export const SCOPES: ScopeMeta[] = [
   },
   { key: "classification:write", i18n: "classification_write", group: "write" },
   { key: "market-data:write", i18n: "market_data_write", group: "write" },
+  { key: "market-data:configure", i18n: "market_data_configure", group: "write" },
+  { key: "spending:write", i18n: "spending_write", group: "write" },
   { key: "budget:write", i18n: "budget_write", group: "write" },
   { key: "accounts:write", i18n: "accounts_write", group: "write" },
   { key: "holdings:write", i18n: "holdings_write", group: "write" },

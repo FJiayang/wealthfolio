@@ -52,7 +52,6 @@ async fn update_settings(
         .timezone
         .write()
         .unwrap_or_else(|poisoned| poisoned.into_inner()) = updated_settings.timezone.clone();
-    state.health_service.clear_cache().await;
 
     let base_currency_changed = updated_settings.base_currency != previous_base_currency;
     let timezone_changed = updated_settings.timezone != previous_timezone;
@@ -64,6 +63,7 @@ async fn update_settings(
             .unwrap_or_else(|poisoned| poisoned.into_inner()) =
             updated_settings.base_currency.clone();
     }
+    state.health_service.clear_cache().await;
 
     if let Some(market_sync_mode) =
         MarketSyncMode::for_settings_change(base_currency_changed, timezone_changed)

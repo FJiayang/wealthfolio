@@ -10,9 +10,9 @@ For supported functionality and changes by version, see the
 
 ## Version contract
 
-- Upstream application version: `3.13.0`.
-- Next fork release tag: `v3.13.0.1`; exact Docker image tag:
-  `ghcr.io/fjiayang/wealthfolio:3.13.0.1`.
+- Upstream application version: `3.14.0`.
+- Next fork release tag: `v3.14.0.1`; exact Docker image tag:
+  `ghcr.io/fjiayang/wealthfolio:3.14.0.1`.
 - `fork-release.json` records the upstream version, fork revision, and exact
   upstream commit incorporated into the fork. The revision is reserved for the
   next release; editing this file does not itself publish anything.
@@ -27,17 +27,17 @@ For supported functionality and changes by version, see the
   revisions, prerelease suffixes, or reused tags. The tag must exactly match the
   release manifest at that commit.
 - Fork Docker releases publish the full four-component version, a commit SHA
-  alias, and `latest`. They do not publish upstream-shaped `3.13` or `3.13.0`
+  alias, and `latest`. They do not publish upstream-shaped `3.14` or `3.14.0`
   aliases. Prefer an exact version or image digest for reproducible deployments.
   `latest` is mutable; the automatic publication guard prevents older versions
   from moving it backwards.
 
-The current upstream base is commit `52008d76ecb38e70442d7786c662e7188d078f96`,
-including the stable `v3.13.0` release and two subsequent main commits.
-Application manifests remain at 3.13.0. Upstream synchronization uses a real
-merge, retaining the fork's history and compatible fork-only features. When
-behavior is incompatible, upstream takes precedence. A newer upstream release
-does not change this fork's base until deliberately integrated.
+The current upstream base is commit `f6b68c2515c666d6e576215373118621af8c91e0`,
+the stable `v3.14.0` release. Application manifests remain at 3.14.0. Upstream
+synchronization uses a real merge, retaining the fork's history and compatible
+fork-only features. When behavior is incompatible, upstream takes precedence. A
+newer upstream release does not change this fork's base until deliberately
+integrated.
 
 ## Automatic releases after a main merge
 

@@ -6,7 +6,10 @@ use std::{collections::HashMap, sync::Arc};
 use wealthfolio_core::{
     accounts::AccountPurpose,
     goals::SaveGoalPlan,
-    portfolio::{allocation_targets::ScopeType, valuation::CurrentAccountValuationService},
+    portfolio::{
+        allocation_targets::{AllocationTargetServiceTrait, ScopeType},
+        valuation::CurrentAccountValuationService,
+    },
     portfolios::{AccountScope, ResolvedAccountScope},
     utils::time_utils::{parse_user_timezone_or_default, user_today},
 };
@@ -32,12 +35,21 @@ pub fn resolve_scope(
     )?)
 }
 
+pub fn target_service(
+    env: &Arc<dyn AgentEnvironment>,
+) -> Result<Arc<dyn AllocationTargetServiceTrait>, AgentToolError> {
+    env.allocation_target_service().ok_or_else(|| {
+        AgentToolError::ExecutionFailed(
+            "Allocation targets are not available in this environment".into(),
+        )
+    })
+}
+
 pub fn target_scope(
     env: &Arc<dyn AgentEnvironment>,
     target_id: &str,
 ) -> Result<ResolvedAccountScope, AgentToolError> {
-    let target = env
-        .allocation_target_service()
+    let target = target_service(env)?
         .get_target(target_id)?
         .ok_or_else(|| AgentToolError::NotFound(target_id.into()))?;
     let scope = match target.scope_type {
@@ -77,7 +89,7 @@ pub async fn valuation_map(
         accounts.as_ref(),
         snapshots.as_ref(),
         assets.as_ref(),
-        quotes.as_ref(),
+        quotes,
         fx.as_ref(),
     );
     let cutoff = user_today(parse_user_timezone_or_default(&timezone(env)?));

@@ -9,10 +9,8 @@ macro_rules! unreachable_services {
         }
         $crate::tools::test_support::unreachable_services!(@each
             provider_request_service: wealthfolio_core::quotes::request_counts::ProviderRequestService,
-            allocation_target_service: dyn wealthfolio_core::portfolio::allocation_targets::AllocationTargetServiceTrait,
-            drift_service: dyn wealthfolio_core::portfolio::allocation_targets::DriftServiceTrait,
             allocation_worksheet_service: dyn wealthfolio_core::portfolio::allocation_targets::AllocationWorksheetServiceTrait,
-            asset_logo_service: dyn wealthfolio_core::assets::AssetLogoServiceTrait,
+            entity_image_service: dyn wealthfolio_core::entity_images::EntityImageServiceTrait,
             events_service: wealthfolio_spending::events::EventsService,
             spending_settings_service: wealthfolio_spending::settings::SpendingSettingsService,
             account_service: dyn wealthfolio_core::accounts::AccountServiceTrait,

@@ -13,9 +13,10 @@ use wealthfolio_core::settings::{
     validate_market_data_sync_time, validate_market_data_sync_timezone,
     validate_provider_request_timezone, Settings, SettingsRepositoryTrait, SettingsUpdate,
     CURRENCY_FORMATTING_REGIONS_KEY, DEFAULT_FONT, DEFAULT_GAIN_COLORS,
-    DEFAULT_PROVIDER_REQUEST_TIMEZONE, DEFAULT_THEME_ID, GAIN_COLORS, GAIN_COLORS_KEY,
-    INSIGHTS_OVERVIEW_LAYOUT_KEY, MARKET_DATA_SYNC_TIMEZONE_KEY, MARKET_DATA_SYNC_TIME_KEY,
-    PROVIDER_REQUEST_TIMEZONE_KEY, TEXT_SIZE_KEY, THEME_ID_KEY,
+    DEFAULT_PROVIDER_REQUEST_TIMEZONE, DEFAULT_RETURN_METRIC, DEFAULT_THEME_ID, GAIN_COLORS,
+    GAIN_COLORS_KEY, INSIGHTS_OVERVIEW_LAYOUT_KEY, MARKET_DATA_SYNC_TIMEZONE_KEY,
+    MARKET_DATA_SYNC_TIME_KEY, PROVIDER_REQUEST_TIMEZONE_KEY, RISK_FREE_RATE_PERCENT_KEY,
+    TEXT_SIZE_KEY, THEME_ID_KEY,
 };
 
 pub struct SettingsRepository {
@@ -85,6 +86,9 @@ impl SettingsRepositoryTrait for SettingsRepository {
                     settings.restore_reconnect_required = value == "true";
                 }
                 "default_return_metric" => settings.default_return_metric = value,
+                RISK_FREE_RATE_PERCENT_KEY => {
+                    settings.risk_free_rate_percent = (!value.is_empty()).then_some(value);
+                }
                 INSIGHTS_OVERVIEW_LAYOUT_KEY => {
                     settings.insights_overview_layout = serde_json::from_str(&value).ok();
                 }
@@ -296,6 +300,16 @@ impl SettingsRepositoryTrait for SettingsRepository {
                         .map_err(StorageError::from)?;
                 }
 
+                if let Some(ref percent) = settings.risk_free_rate_percent {
+                    diesel::replace_into(app_settings)
+                        .values(&AppSettingDB {
+                            setting_key: RISK_FREE_RATE_PERCENT_KEY.to_string(),
+                            setting_value: percent.clone(),
+                        })
+                        .execute(tx.conn())
+                        .map_err(StorageError::from)?;
+                }
+
                 if let Some(ref layout) = settings.insights_overview_layout {
                     let row = AppSettingDB {
                         setting_key: INSIGHTS_OVERVIEW_LAYOUT_KEY.to_string(),
@@ -336,7 +350,7 @@ impl SettingsRepositoryTrait for SettingsRepository {
                     "auto_update_check_enabled" => "true",
                     "menu_bar_visible" => "true",
                     "sync_enabled" => "true",
-                    "default_return_metric" => "twr",
+                    "default_return_metric" => DEFAULT_RETURN_METRIC,
                     _ => return Err(StorageError::from(diesel::result::Error::NotFound).into()),
                 };
                 Ok(default_value.to_string())

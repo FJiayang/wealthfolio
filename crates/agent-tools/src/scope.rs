@@ -31,6 +31,7 @@ pub enum AgentScope {
     HoldingsWrite,
     FinancialPlanningWrite,
     MarketDataRead,
+    MarketDataConfigure,
     SpendingWrite,
     BudgetWrite,
 }
@@ -57,6 +58,7 @@ impl AgentScope {
         AgentScope::HoldingsWrite,
         AgentScope::FinancialPlanningWrite,
         AgentScope::MarketDataRead,
+        AgentScope::MarketDataConfigure,
         AgentScope::SpendingWrite,
         AgentScope::BudgetWrite,
     ];
@@ -96,6 +98,7 @@ impl AgentScope {
             AgentScope::HoldingsWrite => "holdings:write",
             AgentScope::FinancialPlanningWrite => "financial-planning:write",
             AgentScope::MarketDataRead => "market-data:read",
+            AgentScope::MarketDataConfigure => "market-data:configure",
             AgentScope::SpendingRead => "spending:read",
             AgentScope::SpendingWrite => "spending:write",
             AgentScope::BudgetWrite => "budget:write",

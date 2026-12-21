@@ -15,7 +15,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { stopServer } from "./e2e-server.mjs";
+import { spawnServer, stopDirectServer, stopServer } from "./e2e-server.mjs";
 import { splitWorkersArg, waitForBackend, waitForServer } from "./run-e2e.mjs";
 import { setTimeout } from "node:timers/promises";
 
@@ -105,7 +105,7 @@ if (process.argv[2] !== "exec" || process.argv.includes("--list")) process.exit(
         stdio: ["ignore", "ignore", "pipe"],
       },
     );
-    t.after(() => stopServer(runner, "SIGTERM", 100));
+    t.after(() => stopDirectServer(runner, "SIGTERM", 100));
     let errors = "";
     runner.stderr.on("data", (chunk) => (errors += chunk));
     const [code] = await once(runner, "exit");
@@ -162,11 +162,11 @@ test("shutdown is bounded even when the owned child ignores termination", async 
   ]);
   await once(child.stdout, "data");
   const started = Date.now();
-  await stopServer(child, "SIGTERM", 100);
+  await stopDirectServer(child, "SIGTERM", 100);
   assert.equal(child.signalCode, "SIGKILL");
   assert.ok(Date.now() - started < 2_000);
   // A signaled process has exitCode=null; do not wait for an already emitted exit.
-  await stopServer(child, "SIGTERM", 100);
+  await stopDirectServer(child, "SIGTERM", 100);
 });
 
 const BACKEND_URL = "http://127.0.0.1:8188";
@@ -224,7 +224,7 @@ const stopsTheChild = async (t) => {
     const [output] = await once(server.stdout, "data", { signal: t.signal });
     childPid = Number(String(output).trim());
     const stopped = await Promise.race([
-      stopServer(server, "SIGINT").then(() => true),
+      stopDirectServer(server, "SIGINT", 5000).then(() => true),
       setTimeout(5000, false, { ref: false }),
     ]);
     assert.equal(stopped, true);
@@ -279,4 +279,135 @@ test("a worker count that isn't a whole number is rejected", () => {
   for (const args of [["--workers=50%"], ["--workers", "50%"], ["-j", "2.5"], ["--workers"]]) {
     assert.throws(() => splitWorkersArg(args), /--workers takes a whole number of workers/);
   }
+});
+
+const handoff = (childScript) => `
+  process.on("SIGINT", () => {});
+  process.on("SIGTERM", () => {});
+  require("node:child_process").spawnSync(process.execPath, [
+    "-e",
+    ${JSON.stringify(childScript)},
+  ], { stdio: "inherit" });
+`;
+
+const cleanupFixture = (server) => {
+  try {
+    // Killing the whole group also reaches children that have not reported their PID.
+    if (server.pid > 1 && server.exitCode === null && server.signalCode === null) {
+      process.kill(-server.pid, "SIGKILL");
+    }
+  } catch (error) {
+    if (error.code !== "ESRCH") throw error;
+  } finally {
+    server.stdin?.destroy();
+  }
+};
+
+test(
+  "stopping a server reaches a child its launcher doesn't signal",
+  { skip: process.platform === "win32", timeout: 10_000 },
+  async (t) => {
+    const childScript = `
+      process.stdin.on("end", () => process.exit(0)).resume();
+      console.log(process.pid);
+    `;
+    const server = spawnServer(process.execPath, ["-e", handoff(childScript)], {
+      stdio: ["pipe", "pipe", "inherit"],
+    });
+    try {
+      const [output] = await once(server.stdout, "data", { signal: t.signal });
+      const childPid = Number(String(output).trim());
+      assert.ok(Number.isInteger(childPid) && childPid > 1);
+      const stopped = await Promise.race([
+        stopServer(server, "SIGINT").then(() => true),
+        setTimeout(5000, false, { ref: false }),
+      ]);
+      assert.equal(stopped, true, "server cleanup hung");
+      assert.throws(() => process.kill(childPid, 0), { code: "ESRCH" });
+    } finally {
+      cleanupFixture(server);
+    }
+  },
+);
+
+test(
+  "stopping a server reaches the group after its launcher exits",
+  { skip: process.platform === "win32", timeout: 10_000 },
+  async (t) => {
+    const childScript = `
+      process.on("SIGTERM", () => process.stdout.write("stopped\\n", () => process.exit(0)));
+      console.log(process.pid);
+      setTimeout(() => process.exit(1), 15000);
+    `;
+    const server = spawnServer(process.execPath, ["-e", handoff(childScript)], {
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    let childPid;
+    try {
+      const [ready] = await once(server.stdout, "data", { signal: t.signal });
+      const pid = Number(String(ready).trim());
+      assert.ok(Number.isInteger(pid) && pid > 1);
+      childPid = pid;
+      const exited = once(server, "exit", { signal: t.signal });
+      server.kill("SIGKILL");
+      assert.deepEqual(await exited, [null, "SIGKILL"]);
+      process.kill(childPid, 0);
+
+      const [[output]] = await Promise.all([
+        once(server.stdout, "data", { signal: t.signal }),
+        stopServer(server, "SIGTERM"),
+      ]);
+      assert.equal(String(output).trim(), "stopped");
+      childPid = undefined;
+    } finally {
+      if (childPid) {
+        try {
+          process.kill(childPid, "SIGKILL");
+        } catch (error) {
+          if (error.code !== "ESRCH") throw error;
+        }
+      }
+      cleanupFixture(server);
+    }
+  },
+);
+
+test("repeated POSIX cleanup shares the first promise and signals the group once", async (t) => {
+  const server = new EventEmitter();
+  server.pid = 12345;
+  server.exitCode = null;
+  server.signalCode = null;
+  const kill = t.mock.method(process, "kill", () => true);
+
+  const first = stopServer(server, "SIGINT", "linux");
+  const second = stopServer(server, "SIGTERM", "linux");
+  assert.equal(second, first);
+  assert.equal(kill.mock.callCount(), 1);
+  assert.deepEqual(kill.mock.calls[0].arguments, [-server.pid, "SIGINT"]);
+
+  server.exitCode = 0;
+  server.emit("exit", 0, null);
+  await first;
+  assert.equal(stopServer(server, "SIGTERM", "linux"), first);
+  assert.equal(kill.mock.callCount(), 1);
+});
+
+test("Windows cleanup signals the direct child and waits for its exit", async (t) => {
+  const server = new EventEmitter();
+  server.exitCode = null;
+  server.signalCode = null;
+  const kill = t.mock.fn();
+  server.kill = kill;
+
+  const stopped = stopServer(server, "SIGTERM", "win32");
+  assert.equal(kill.mock.callCount(), 1);
+  assert.deepEqual(kill.mock.calls[0].arguments, ["SIGTERM"]);
+  const finished = await Promise.race([stopped.then(() => true), setTimeout(0, false)]);
+  assert.equal(finished, false);
+
+  server.exitCode = 0;
+  server.emit("exit", 0, null);
+  await stopped;
+  await stopServer(server, "SIGTERM", "win32");
+  assert.equal(kill.mock.callCount(), 1);
 });

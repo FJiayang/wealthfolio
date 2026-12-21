@@ -120,12 +120,10 @@ PR and native build workflows select Node from `.node-version` and pnpm from
 separately installed Go toolchain is required. The Docker frontend stage also
 installs the tools from the same lockfile, using its Node 24 image.
 
-The PR workflow builds package declarations before typed linting, and its
-existing script-test step runs the tooling regression tests. The formatting
-job's `pnpm install --frozen-lockfile --ignore-scripts` remains supported
-because the formatter uses prebuilt platform binaries. Keep optional
-dependencies and development dependencies enabled in jobs that run frontend
-checks.
+The PR workflow builds package declarations before typed linting and package
+type checks. It also runs script and package tests, checks the generated theme
+CSS, and builds the web and Tauri frontends. Keep optional dependencies and
+development dependencies enabled in jobs that run frontend checks.
 
 Every PR runs the complete application, profile, net-worth, addon sandbox, and
 design-system browser suites in independent CI jobs. Browser suites are not

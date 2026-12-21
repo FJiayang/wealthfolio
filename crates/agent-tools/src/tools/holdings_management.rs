@@ -368,7 +368,7 @@ business_tool!(GetCurrentValuation, GetCurrentValuationArgs, "get_current_valuat
     json!({"type":"object","properties":{"filter":{"type":"object","properties":{"type":{"type":"string","enum":["all","account","portfolio","accounts"]},"accountId":{"type":"string"},"portfolioId":{"type":"string"},"accountIds":{"type":"array","items":{"type":"string"},"maxItems":100}},"required":["type"]},"includeAccounts":{"type":"boolean"}},"required":["filter"]}), [AgentScope::HoldingsRead], Read, |env, args| {
         let scope = resolve_scope(&env, &args.filter)?;
         let accounts = env.account_service(); let snapshots = env.snapshot_service().ok_or_else(|| AgentToolError::ExecutionFailed("snapshot_service is unavailable".into()))?; let assets = env.asset_service(); let quotes = env.quote_service(); let fx = env.fx_service().ok_or_else(|| AgentToolError::ExecutionFailed("fx_service is unavailable".into()))?;
-        let service = wealthfolio_core::portfolio::valuation::CurrentAccountValuationService::new(accounts.as_ref(), snapshots.as_ref(), assets.as_ref(), quotes.as_ref(), fx.as_ref());
+        let service = wealthfolio_core::portfolio::valuation::CurrentAccountValuationService::new(accounts.as_ref(), snapshots.as_ref(), assets.as_ref(), quotes, fx.as_ref());
         let cutoff = wealthfolio_core::utils::time_utils::user_today(wealthfolio_core::utils::time_utils::parse_user_timezone_or_default(&timezone(&env)?));
         output(service.get_current_valuation_for_scope(&scope.scope_id, &scope.account_ids, &env.base_currency(), cutoff, args.include_accounts.unwrap_or(false)).await?)
     });

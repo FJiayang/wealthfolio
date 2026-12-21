@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { readdirSync, readFileSync } from "node:fs";
 import { setTimeout } from "node:timers/promises";
@@ -52,7 +52,7 @@ const descendantsOf = (pid) => {
 // Signalling only the direct child can leave the runner waiting forever: a pnpm
 // that hands off to the `packageManager` version waits for it synchronously and
 // doesn't pass the signal on (pnpm/pnpm#9948).
-export const stopServer = async (server, signal = "SIGTERM", timeout = 5_000) => {
+export const stopDirectServer = async (server, signal = "SIGTERM", timeout = 5_000) => {
   if (server.exitCode !== null || server.signalCode !== null) {
     return;
   }
@@ -78,4 +78,60 @@ export const stopServer = async (server, signal = "SIGTERM", timeout = 5_000) =>
   if (!(await Promise.race([exited, setTimeout(timeout, false, { ref: false })]))) {
     throw new Error("Dev server did not exit after forced shutdown");
   }
+};
+
+export const spawnServer = (command, args, options) =>
+  spawn(command, args, { stdio: "inherit", ...options, detached: process.platform !== "win32" });
+
+// Detached servers no longer receive terminal signals directly.
+export const cleanupOnSignals = (cleanup, signals) => {
+  if (process.platform === "win32") return;
+  for (const signal of signals) {
+    process.once(signal, () => {
+      cleanup(signal)
+        .catch(console.error)
+        .finally(() => process.kill(process.pid, signal));
+    });
+  }
+};
+
+const stopServerOnce = async (server, signal, platform) => {
+  const running = server.exitCode === null && server.signalCode === null;
+  if (platform === "win32") {
+    if (!running) return;
+    const exited = once(server, "exit");
+    server.kill(signal);
+    await exited;
+    return;
+  }
+
+  if (!(server.pid > 1)) return;
+  // The group can outlive its launcher, but a delayed first cleanup can hit a reused group ID.
+  try {
+    process.kill(-server.pid, signal);
+  } catch (error) {
+    if (error.code !== "ESRCH") throw error;
+  }
+  if (!running) return;
+  const exited = once(server, "exit").then(() => true);
+  if (await Promise.race([exited, setTimeout(5000, false, { ref: false })])) return;
+  try {
+    process.kill(-server.pid, "SIGKILL");
+  } catch (error) {
+    if (error.code !== "ESRCH") throw error;
+  }
+  if (!(await Promise.race([exited, setTimeout(5000, false, { ref: false })]))) {
+    throw new Error("Dev server did not exit after forced shutdown");
+  }
+};
+
+const serverStops = new WeakMap();
+
+export const stopServer = (server, signal, platform = process.platform) => {
+  let stopped = serverStops.get(server);
+  if (!stopped) {
+    stopped = stopServerOnce(server, signal, platform);
+    serverStops.set(server, stopped);
+  }
+  return stopped;
 };

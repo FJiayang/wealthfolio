@@ -6,6 +6,40 @@ use crate::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::sync::Arc;
+use wealthfolio_core::entity_images::{
+    EntityImage, EntityImageKey, EntityImageOwner, EntityImageRole, EntityImageSummary,
+};
+
+// Keep the original asset-only wire contract even though storage now serves all owners.
+fn asset_logo(image: EntityImage) -> Value {
+    json!({
+        "assetId": image.entity_id,
+        "mimeType": image.mime_type,
+        "dataBase64": image.data_base64,
+        "sha256": image.sha256,
+        "width": image.width,
+        "height": image.height,
+        "createdAt": image.created_at,
+        "updatedAt": image.updated_at,
+    })
+}
+
+fn asset_logo_summaries(images: Vec<EntityImageSummary>) -> Vec<Value> {
+    images
+        .into_iter()
+        .filter(|image| {
+            image.entity_type == EntityImageOwner::Asset && image.role == EntityImageRole::Logo
+        })
+        .map(|image| {
+            json!({
+                "assetId": image.entity_id,
+                "displayCode": image.display_code,
+                "sha256": image.sha256,
+                "updatedAt": image.updated_at,
+            })
+        })
+        .collect()
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -21,7 +55,9 @@ business_tool!(
     Read,
     |env, args| {
         let _ = args;
-        output(env.asset_logo_service().list_asset_logos()?)
+        output(asset_logo_summaries(
+            env.entity_image_service().list_images()?,
+        ))
     }
 );
 
@@ -39,14 +75,20 @@ business_tool!(
     json!({"type":"object","properties":{"assetId":{"type":"string"}},"required":["assetId"]}),
     [AgentScope::HoldingsRead],
     Read,
-    |env, args| { output(env.asset_logo_service().get_asset_logo(&args.asset_id)?) }
+    |env, args| {
+        output(
+            env.entity_image_service()
+                .get_image(&EntityImageKey::parse("asset", &args.asset_id, "logo")?)?
+                .map(asset_logo),
+        )
+    }
 );
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct UpsertAssetLogoArgs {
     pub asset_id: String,
-    pub input: wealthfolio_core::assets::UpsertAssetLogo,
+    pub input: wealthfolio_core::entity_images::SetEntityImage,
 }
 
 business_tool!(
@@ -58,11 +100,14 @@ business_tool!(
     [AgentScope::AssetsWrite],
     Write,
     |env, args| {
-        output(
-            env.asset_logo_service()
-                .upsert_asset_logo(&args.asset_id, args.input)
+        output(asset_logo(
+            env.entity_image_service()
+                .set_image(
+                    &EntityImageKey::parse("asset", &args.asset_id, "logo")?,
+                    args.input,
+                )
                 .await?,
-        )
+        ))
     }
 );
 
@@ -266,4 +311,30 @@ pub fn tools() -> Vec<Arc<dyn AgentTool>> {
         Arc::new(AddExchangeRate),
         Arc::new(UpdateExchangeRate),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn asset_logo_listing_excludes_other_owners_and_preserves_legacy_fields() {
+        let images = EntityImageOwner::ALL
+            .into_iter()
+            .map(|owner| EntityImageSummary {
+                entity_type: owner,
+                entity_id: owner.to_string(),
+                role: owner.role(),
+                display_code: None,
+                sha256: "hash".into(),
+                updated_at: "time".into(),
+            })
+            .collect();
+        assert_eq!(
+            asset_logo_summaries(images),
+            vec![json!({
+                "assetId":"asset", "displayCode": null, "sha256":"hash", "updatedAt":"time"
+            })]
+        );
+    }
 }
