@@ -1,0 +1,20 @@
+name: Fork release check
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  manifest:
+    name: Release manifest check
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate fork release manifest
+        if: github.repository == 'FJiayang/wealthfolio'
+        run:
+          python3 -c "from pathlib import Path; import sys; sys.path.insert(0, '.github/scripts');
+          from fork_release import release_version; print(release_version(Path('.')))"

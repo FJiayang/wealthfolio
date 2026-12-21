@@ -127,7 +127,7 @@ fn market_sync_is_complete(result: &SyncResult) -> bool {
 
 #[cfg(mobile)]
 pub(crate) fn refresh_portfolio_on_resume(handle: AppHandle, context: Arc<ServiceContext>) {
-    crate::portfolio_jobs::request_scheduled_update(handle, context);
+    crate::portfolio_jobs::request_scheduled_update(handle, context, true);
 }
 
 /// Whether a finished job leaves the profile fresh for the resume cooldown:

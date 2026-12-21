@@ -9,24 +9,6 @@ use std::sync::Arc;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct GetSpendingSettingsArgs {}
-
-business_tool!(
-    GetSpendingSettings,
-    GetSpendingSettingsArgs,
-    "get_spending_settings",
-    "Read the spending business settings and account scope, not application settings.",
-    json!({"type":"object","properties":{},"required":[]}),
-    [AgentScope::SpendingRead],
-    Read,
-    |env, args| {
-        let _ = args;
-        output(env.spending_settings_service().get().await?)
-    }
-);
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct UpdateSpendingSettingsArgs {
     pub input: wealthfolio_spending::settings::SpendingSettingsUpdate,
 }
@@ -88,7 +70,6 @@ business_tool!(
 
 pub fn tools() -> Vec<Arc<dyn AgentTool>> {
     vec![
-        Arc::new(GetSpendingSettings),
         Arc::new(UpdateSpendingSettings),
         Arc::new(CreateEventType),
         Arc::new(UpdateEventType),

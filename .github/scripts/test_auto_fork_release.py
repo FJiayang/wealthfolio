@@ -24,7 +24,7 @@ def pr():
 def run():
     return {"id": 123, "event": "pull_request", "status": "completed", "conclusion": "success",
             "path": ".github/workflows/pr-check.yml", "head_sha": HEAD,
-            "referenced_workflows": [{"path": f"{REPO}/.github/workflows/browser-e2e.yml@{TESTED}",
+            "referenced_workflows": [{"path": f"{REPO}/.github/workflows/fork-release-check.yml@{TESTED}",
                                       "sha": TESTED, "ref": "refs/pull/2/merge"}]}
 
 
@@ -93,7 +93,7 @@ class ReleaseProvenanceTests(unittest.TestCase):
             candidate["referenced_workflows"][0]["ref"] = ref
             self.assertIsNone(tested_revision(candidate, pr()))
         candidate = run()
-        candidate["referenced_workflows"][0]["path"] = f"untrusted/repo/browser-e2e.yml@{TESTED}"
+        candidate["referenced_workflows"][0]["path"] = f"untrusted/repo/fork-release-check.yml@{TESTED}"
         self.assertIsNone(tested_revision(candidate, pr()))
 
     def ci_api(self, commit=None, gates=None):
@@ -223,6 +223,23 @@ class APIAndWorkflowTests(unittest.TestCase):
         self.assertIn("actions: write", workflow)
         ci = (root / "workflows/pr-check.yml").read_text()
         self.assertIn('fork_version_change.py --base "$BASE_SHA"', ci)
+
+    def test_fork_web_only_ci_guards_preserve_upstream_and_linux_coverage(self):
+        workflows = Path(__file__).resolve().parents[1] / "workflows"
+        pr_check = (workflows / "pr-check.yml").read_text()
+        self.assertIn('if [ "$REPOSITORY" = "FJiayang/wealthfolio" ]; then', pr_check)
+        self.assertIn("s/^android=true$/android=false/", pr_check)
+        self.assertIn("s/^ios=true$/ios=false/", pr_check)
+
+        for name in ("native-secret-store.yml", "cache-warm.yml"):
+            text = (workflows / name).read_text()
+            self.assertIn("github.repository != 'FJiayang/wealthfolio' || github.event_name == 'workflow_dispatch'", text, name)
+
+        for name in ("server-secret-store.yml", "http-client-policy.yml"):
+            text = " ".join((workflows / name).read_text().split())
+            self.assertIn("github.repository == 'FJiayang/wealthfolio'", text, name)
+            self.assertIn('\'["ubuntu-latest"]\'', text, name)
+            self.assertIn('\'["macos-latest", "windows-latest", "ubuntu-latest"]\'', text, name)
 
 
 if __name__ == "__main__":

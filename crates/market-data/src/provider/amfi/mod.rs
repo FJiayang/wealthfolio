@@ -39,6 +39,7 @@ use crate::models::{
 };
 use crate::provider::{MarketDataProvider, ProviderCapabilities, RateLimit};
 use crate::registry::{RateLimitConfig, RateLimiter};
+use crate::request_recorder::RecordedRequest;
 use crate::resolver::looks_like_isin;
 
 const PROVIDER_ID: &str = "AMFI";
@@ -268,6 +269,7 @@ pub struct AmfiProvider {
     /// Held while downloading, so concurrent lookups share reports.
     reports: Mutex<ReportIndex>,
     request_limiter: RateLimiter,
+    request_recorder: Arc<dyn crate::RequestRecorder>,
 }
 
 /// Where AMFI's files are downloaded from; tests use a local server.
@@ -284,6 +286,11 @@ impl Default for AmfiProvider {
 }
 
 impl AmfiProvider {
+    pub fn with_request_recorder(mut self, recorder: Arc<dyn crate::RequestRecorder>) -> Self {
+        self.request_recorder = recorder;
+        self
+    }
+
     pub fn new() -> Self {
         Self::with_urls(Urls {
             nav_all: Cow::Borrowed(NAV_ALL_URL),
@@ -313,13 +320,21 @@ impl AmfiProvider {
             nav_all: Mutex::new(None),
             reports: Mutex::new(ReportIndex::default()),
             request_limiter,
+            request_recorder: Arc::new(crate::NoopRequestRecorder),
         }
     }
 
-    async fn send(&self, request: RequestBuilder) -> Result<(StatusCode, String), MarketDataError> {
+    async fn send(
+        &self,
+        request: RequestBuilder,
+        context: crate::RequestContext,
+    ) -> Result<(StatusCode, String), MarketDataError> {
         let provider_id: ProviderId = Cow::Borrowed(PROVIDER_ID);
         self.request_limiter.acquire(&provider_id).await;
-        let response = request.send().await.map_err(request_error)?;
+        let response = request
+            .send_recorded(self.id(), self.request_recorder.as_ref(), &context)
+            .await
+            .map_err(request_error)?;
         let status = response.status();
         if status == StatusCode::TOO_MANY_REQUESTS {
             return Err(MarketDataError::RateLimited {
@@ -342,7 +357,10 @@ impl AmfiProvider {
 
         debug!("AMFI: downloading NAVAll.txt");
         let (status, body) = self
-            .send(self.client.get(self.urls.nav_all.as_ref()))
+            .send(
+                self.client.get(self.urls.nav_all.as_ref()),
+                crate::RequestContext::http("nav_all", vec![], serde_json::json!({})),
+            )
             .await?;
         if !status.is_success() {
             return Err(provider_error(format!("NAVAll.txt returned HTTP {status}")));
@@ -405,7 +423,16 @@ impl AmfiProvider {
                 .client
                 .get(self.urls.report.as_ref())
                 .query(&[("frmdt", day.as_str()), ("todt", day.as_str())]);
-            let (status, body) = self.send(request).await?;
+            let (status, body) = self
+                .send(
+                    request,
+                    crate::RequestContext::http(
+                        "nav_report",
+                        vec![isin.to_string()],
+                        serde_json::json!({"date": day}),
+                    ),
+                )
+                .await?;
             reports.add(date, report_text(status, &body)?.unwrap_or_default());
         }
         reports
@@ -430,7 +457,16 @@ impl AmfiProvider {
             ("to_date", to_date.as_str()),
             ("sd_id", code),
         ]);
-        let (status, body) = self.send(request).await?;
+        let (status, body) = self
+            .send(
+                request,
+                crate::RequestContext::http(
+                    "nav_history",
+                    vec![code.to_string()],
+                    serde_json::json!({"from": from_date, "to": to_date}),
+                ),
+            )
+            .await?;
         parse_history(status, &body)
     }
 }

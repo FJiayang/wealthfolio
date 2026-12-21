@@ -151,7 +151,7 @@ impl MarketDataClient {
             if extra_providers.iter().any(|ep| ep.id() == config.id) {
                 continue;
             }
-            match Self::create_provider(config, &secret_store, request_recorder.clone()).await {
+            match Self::create_provider(&config.id, &secret_store, request_recorder.clone()).await {
                 Ok(Some(provider)) => {
                     info!("Initialized market data provider: {}", config.id);
                     custom_priorities.insert(config.id.clone(), config.priority);
@@ -297,11 +297,10 @@ impl MarketDataClient {
 
     /// Create a provider by ID with its API key.
     async fn create_provider(
-        config: &ProviderConfig,
+        provider_id: &str,
         secret_store: &Arc<dyn SecretStore>,
         request_recorder: Arc<dyn wealthfolio_market_data::RequestRecorder>,
     ) -> Result<Option<Arc<dyn wealthfolio_market_data::MarketDataProvider>>> {
-        let provider_id = config.id.as_str();
         if Self::is_e2e_mode() {
             return Self::create_e2e_provider(provider_id);
         }
@@ -413,11 +412,15 @@ impl MarketDataClient {
             }
             DATA_SOURCE_AMFI => {
                 // Indian mutual fund NAVs from AMFI (no API key)
-                Ok(Some(Arc::new(AmfiProvider::new())))
+                Ok(Some(Arc::new(
+                    AmfiProvider::new().with_request_recorder(request_recorder.clone()),
+                )))
             }
             DATA_SOURCE_MOEX => {
                 // Moscow Exchange shares, DRs and ETFs via the public ISS API (no API key)
-                Ok(Some(Arc::new(MoexProvider::new())))
+                Ok(Some(Arc::new(
+                    MoexProvider::new().with_request_recorder(request_recorder.clone()),
+                )))
             }
             _ => {
                 warn!("Unknown provider ID: {}", provider_id);
@@ -1007,7 +1010,12 @@ impl MarketDataClient {
             asset_type: profile.quote_type, // Maps to AssetKind during enrichment
             symbol: symbol.to_string(),
             quote_symbol: Some(symbol.to_string()),
-            currency: String::new(),
+            // Yahoo names the listing's own unit: in London, pounds for VUSA and
+            // pence for VOD. Others may give the company's reporting currency.
+            currency: profile
+                .currency
+                .filter(|_| profile.source.as_deref() == Some("YAHOO"))
+                .unwrap_or_default(),
             // Use provider source from profile, fallback to YAHOO for backwards compatibility
             data_source: profile.source.unwrap_or_else(|| "YAHOO".to_string()),
             notes: profile.description,
@@ -1323,6 +1331,24 @@ mod tests {
 
         assert_eq!(result.quote_type, "EQUITY");
         assert_eq!(result.canonical_symbol.as_deref(), Some("GOLD"));
+    }
+
+    #[test]
+    fn convert_profile_keeps_only_yahoos_listing_currency() {
+        let currency = |source: &str| {
+            MarketDataClient::convert_profile(
+                MarketAssetProfile {
+                    source: Some(source.to_string()),
+                    currency: Some("GBP".to_string()),
+                    ..Default::default()
+                },
+                "VUSA",
+            )
+            .currency
+        };
+
+        assert_eq!(currency("YAHOO"), "GBP");
+        assert_eq!(currency("FINNHUB"), "");
     }
 
     #[test]
@@ -1706,10 +1732,7 @@ mod tests {
     async fn ifind_without_a_key_or_when_disabled_is_not_contacted() {
         let store: Arc<dyn SecretStore> = Arc::new(NoSecrets);
         assert!(MarketDataClient::create_provider(
-            &ProviderConfig {
-                id: DATA_SOURCE_IFIND.into(),
-                priority: 13
-            },
+            DATA_SOURCE_IFIND,
             &store,
             Arc::new(wealthfolio_market_data::NoopRequestRecorder),
         )

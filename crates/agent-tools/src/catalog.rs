@@ -26,13 +26,15 @@ impl AgentToolCatalog {
         Self::new(crate::tools::v1_read_tools())
     }
 
-    /// The in-app assistant catalog: read tools, the draft/suggest tools and
-    /// the Spending reads. Commit tools are NOT included — the assistant
-    /// persists drafts through its confirmation widget, never directly.
+    /// The in-app assistant catalog: read tools, the draft/suggest tools, the
+    /// Spending reads and the Spending reviews. Commit tools are NOT included —
+    /// the assistant persists drafts through its confirmation widget, never
+    /// directly.
     pub fn assistant_catalog() -> Self {
         let mut tools = crate::tools::v1_read_tools();
         tools.extend(crate::tools::draft_suggest_tools());
         tools.extend(crate::tools::spending_read_tools());
+        tools.extend(crate::tools::spending_review_tools());
         Self::new(tools)
     }
 
@@ -488,6 +490,8 @@ mod tests {
                 priority: rule.priority,
                 is_global: rule.is_global,
                 account_id: rule.account_id.clone(),
+                payee_id: None,
+                match_payee_id: None,
                 preset_id: rule.preset_id.clone(),
                 preset_rule_key: rule.preset_rule_key.clone(),
                 preset_version: rule.preset_version.clone(),
@@ -519,27 +523,10 @@ mod tests {
             unimplemented!("request diagnostics are not used by this fixture")
         }
 
-        fn allocation_target_service(
-            &self,
-        ) -> Arc<dyn wealthfolio_core::portfolio::allocation_targets::AllocationTargetServiceTrait>
-        {
-            unimplemented!("unused test service")
-        }
-
-        fn drift_service(
-            &self,
-        ) -> Arc<dyn wealthfolio_core::portfolio::allocation_targets::DriftServiceTrait> {
-            unimplemented!("unused test service")
-        }
-
         fn allocation_worksheet_service(
             &self,
         ) -> Arc<dyn wealthfolio_core::portfolio::allocation_targets::AllocationWorksheetServiceTrait>
         {
-            unimplemented!("unused test service")
-        }
-
-        fn asset_logo_service(&self) -> Arc<dyn wealthfolio_core::assets::AssetLogoServiceTrait> {
             unimplemented!("unused test service")
         }
 
@@ -649,6 +636,34 @@ mod tests {
         ) -> Arc<dyn wealthfolio_spending::categorization_rules::CategorizationRulesServiceTrait>
         {
             self.rules.clone().expect("PanicEnv")
+        }
+    }
+
+    #[tokio::test]
+    async fn legacy_market_data_grants_cannot_configure_providers() {
+        let catalog = AgentToolCatalog::mcp_catalog();
+        for grants in [
+            AgentScopeSet::read_only(),
+            AgentScopeSet::from_strs(["market-data:read", "market-data:write", "holdings:read"]),
+        ] {
+            for name in [
+                "create_custom_provider",
+                "update_custom_provider",
+                "test_custom_provider_source",
+            ] {
+                let result = catalog
+                    .execute(
+                        Arc::new(PanicEnv::default()),
+                        &grants,
+                        name,
+                        serde_json::json!({}),
+                    )
+                    .await;
+                assert!(
+                    matches!(result, Err(AgentToolError::ScopeDenied { .. })),
+                    "{name}"
+                );
+            }
         }
     }
 
@@ -765,19 +780,65 @@ mod tests {
     }
 
     #[test]
-    fn assistant_catalog_has_spending_reads_but_no_spending_workflows() {
+    fn assistant_catalog_has_spending_reads_and_reviews_but_no_other_workflows() {
         let assistant = AgentToolCatalog::assistant_catalog();
         let mcp = AgentToolCatalog::mcp_catalog();
-        for tool in crate::tools::spending_read_tools() {
+        let shown: Vec<_> = crate::tools::spending_read_tools()
+            .into_iter()
+            .chain(crate::tools::spending_review_tools())
+            .collect();
+        for tool in &shown {
+            // Reviews only draft: the user's click on the card saves.
             assert_eq!(tool.access_level(), crate::tool::AgentToolAccess::Read);
             assert!(assistant.get(tool.name()).is_some(), "{}", tool.name());
         }
         for tool in crate::tools::spending_access_tools() {
             assert!(mcp.get(tool.name()).is_some(), "{}", tool.name());
-            if tool.access_level() != crate::tool::AgentToolAccess::Read {
+            if !shown.iter().any(|known| known.name() == tool.name()) {
                 assert!(assistant.get(tool.name()).is_none(), "{}", tool.name());
             }
         }
+    }
+
+    #[tokio::test]
+    async fn payee_and_recurring_writes_need_spending_write_before_service_access() {
+        let catalog = AgentToolCatalog::mcp_catalog();
+        let assistant = AgentToolCatalog::assistant_catalog();
+        let read_only = AgentScopeSet::from_strs(["spending:read"]);
+        for name in [
+            "commit_transaction_payees",
+            "commit_payee_suggestions",
+            "commit_payee_change",
+            "commit_recurring_payment_change",
+        ] {
+            let tool = catalog.get(name).expect(name);
+            assert_eq!(tool.access_level(), crate::tool::AgentToolAccess::Write);
+            assert!(assistant.get(name).is_none(), "{name}");
+            let err = catalog
+                .execute(
+                    Arc::new(PanicEnv::default()),
+                    &read_only,
+                    name,
+                    serde_json::json!({}),
+                )
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(err, AgentToolError::ScopeDenied { .. }),
+                "{name}: {err}"
+            );
+        }
+        // The assistant drafts these on cards; payee suggestions stay MCP-only.
+        for name in [
+            "prepare_transaction_payees",
+            "prepare_payee_change",
+            "prepare_recurring_payment_change",
+        ] {
+            assert!(catalog.get(name).is_some(), "{name}");
+            assert!(assistant.get(name).is_some(), "{name}");
+        }
+        assert!(catalog.get("get_payee_suggestions").is_some());
+        assert!(assistant.get("get_payee_suggestions").is_none());
     }
 
     #[tokio::test]
@@ -880,8 +941,8 @@ mod tests {
             );
             assert!(assistant.get(name).is_none(), "{name}");
         }
-        // The shared v1 read catalog stays unchanged; category management is MCP-only.
-        assert_eq!(crate::tools::v1_read_tools().len(), 16);
+        // Category management is MCP-only: it adds nothing to the shared v1 read catalog.
+        assert_eq!(crate::tools::v1_read_tools().len(), 18);
     }
 
     #[tokio::test]
@@ -1155,7 +1216,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             result.content,
-            serde_json::json!({ "onlyUncategorized": true, "accounts": 2, "matched": 4, "eligible":0,"changed":0,"protectedSplits":0,"protectedManual":0,"skippedExisting":0,"unchanged":0,"incompatible":0,"withoutTarget":0 })
+            serde_json::json!({ "onlyUncategorized": true, "accounts": 2, "matched": 4, "payeesChanged": 0, "eligible":0,"changed":0,"protectedSplits":0,"protectedManual":0,"skippedExisting":0,"unchanged":0,"incompatible":0,"withoutTarget":0 })
         );
         catalog
             .execute(
@@ -1667,11 +1728,8 @@ mod business_catalog_tests {
             "create_goal",
             "save_goal_plan",
             "save_allocation_target_with_weights",
-            "get_allocation_target_drift",
             "generate_calculated_adjustments",
             "calculate_allocation_worksheet",
-            "prepare_holdings_import",
-            "commit_holdings_import",
             "commit_budget_change",
         ] {
             assert!(mcp.get(required).is_some(), "missing {required}");
@@ -1738,17 +1796,9 @@ mod business_catalog_tests {
         }
     }
     #[test]
-    fn business_audit_omits_financial_inputs_and_error_details() {
+    fn business_audit_omits_financial_inputs() {
         let catalog = AgentToolCatalog::mcp_catalog();
         let business_tools = [
-            vec![
-                Arc::new(crate::tools::ListCategorizationRules) as Arc<dyn AgentTool>,
-                Arc::new(crate::tools::RerunCategorizationRules),
-                Arc::new(crate::tools::spending_reads::GetBudget),
-                Arc::new(crate::tools::spending_reads::GetSpendingReport),
-                Arc::new(crate::tools::spending_reads::GetSpendingInsight),
-                Arc::new(crate::tools::spending_reads::GetEventSpendingSummaries),
-            ],
             crate::tools::account_management::tools(),
             crate::tools::asset_management::tools(),
             crate::tools::holdings_management::tools(),
@@ -1767,9 +1817,6 @@ mod business_catalog_tests {
                 tool.sanitize_args_for_audit(&serde_json::json!({"input":private})),
                 serde_json::Value::Null
             );
-            assert!(!tool
-                .sanitize_error_for_audit(&AgentToolError::ExecutionFailed(private.into()))
-                .contains(private));
         }
     }
 

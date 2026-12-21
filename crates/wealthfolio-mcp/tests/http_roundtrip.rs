@@ -37,27 +37,10 @@ impl AgentEnvironment for StubEnv {
         unimplemented!("request diagnostics are not used by this fixture")
     }
 
-    fn allocation_target_service(
-        &self,
-    ) -> Arc<dyn wealthfolio_core::portfolio::allocation_targets::AllocationTargetServiceTrait>
-    {
-        unimplemented!("unused test service")
-    }
-
-    fn drift_service(
-        &self,
-    ) -> Arc<dyn wealthfolio_core::portfolio::allocation_targets::DriftServiceTrait> {
-        unimplemented!("unused test service")
-    }
-
     fn allocation_worksheet_service(
         &self,
     ) -> Arc<dyn wealthfolio_core::portfolio::allocation_targets::AllocationWorksheetServiceTrait>
     {
-        unimplemented!("unused test service")
-    }
-
-    fn asset_logo_service(&self) -> Arc<dyn wealthfolio_core::assets::AssetLogoServiceTrait> {
         unimplemented!("unused test service")
     }
 

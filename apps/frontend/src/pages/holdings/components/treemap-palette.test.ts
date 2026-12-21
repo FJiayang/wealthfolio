@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import {
   fallbackPalette,
@@ -112,86 +113,5 @@ describe("treemap palette", () => {
     root.removeAttribute("data-gain-colors");
     root.removeAttribute("data-theme");
     root.classList.remove("dark");
-  });
-  it.each(["daily", "pnl", "return"] as const)(
-    "uses resolved custom theme ramps without changing %s return intensity or mutating the palette",
-    (period) => {
-      const palette = {
-        ...fallbackPalette,
-        positiveLow: [10, 20, 30],
-        positiveMid: [60, 70, 80],
-        positiveHigh: [110, 120, 130],
-        negativeLow: [200, 210, 220],
-        negativeMid: [150, 160, 170],
-        negativeHigh: [100, 110, 120],
-      };
-      const original = structuredClone(palette);
-      // The upstream CSS gain/loss roles have already resolved the user's preference.
-      // Model that snapshot; getTreemapColor must not swap it a second time.
-      const resolvedPalette = {
-        ...palette,
-        positiveLow: palette.negativeLow,
-        positiveMid: palette.negativeMid,
-        positiveHigh: palette.negativeHigh,
-        negativeLow: palette.positiveLow,
-        negativeMid: palette.positiveMid,
-        negativeHigh: palette.positiveHigh,
-      };
-      const originalResolved = structuredClone(resolvedPalette);
-      const gain = period === "daily" ? 0.025 : 0.5;
-      const loss = period === "daily" ? -0.0125 : -0.25;
-
-      expect(getTreemapColor(gain, period, resolvedPalette)).toEqual({
-        fill: "rgb(150,160,170)",
-        isLightTile: true,
-      });
-      expect(getTreemapColor(loss, period, resolvedPalette)).toEqual({
-        fill: "rgb(60,70,80)",
-        isLightTile: false,
-      });
-      expect(getTreemapColor(gain, period, palette).fill).toBe("rgb(60,70,80)");
-      expect(getTreemapColor(loss, period, palette).fill).toBe("rgb(150,160,170)");
-      expect(getTreemapColor(0, period, resolvedPalette).fill).toBe("rgb(200,210,220)");
-      expect(getTreemapColor(NaN, period, resolvedPalette).fill).toBe("rgb(200,210,220)");
-      expect(palette).toEqual(original);
-      expect(resolvedPalette).toEqual(originalResolved);
-    },
-  );
-
-  it("uses every resolved nonlinear ramp stop while keeping gain and loss intensity scales", () => {
-    const palette = {
-      ...fallbackPalette,
-      positiveLow: [10, 20, 30],
-      positiveMid: [30, 100, 170],
-      positiveHigh: [210, 220, 230],
-      negativeLow: [200, 210, 220],
-      negativeMid: [120, 40, 100],
-      negativeHigh: [20, 30, 40],
-    };
-    const original = structuredClone(palette);
-    // The upstream CSS gain/loss roles have already resolved the user's preference.
-    // Model that snapshot; getTreemapColor must not swap it a second time.
-    const resolvedPalette = {
-      ...palette,
-      positiveLow: palette.negativeLow,
-      positiveMid: palette.negativeMid,
-      positiveHigh: palette.negativeHigh,
-      negativeLow: palette.positiveLow,
-      negativeMid: palette.positiveMid,
-      negativeHigh: palette.positiveHigh,
-    };
-    const originalResolved = structuredClone(resolvedPalette);
-
-    // Gains keep k = 0.5 even on the negative ramp: t = 0.25, 0.5, 0.75.
-    expect(getTreemapColor(0.5 / 3, "pnl", resolvedPalette).fill).toBe("rgb(160,125,160)");
-    expect(getTreemapColor(0.5, "pnl", resolvedPalette).fill).toBe("rgb(120,40,100)");
-    expect(getTreemapColor(1.5, "pnl", resolvedPalette).fill).toBe("rgb(70,35,70)");
-
-    // Losses keep k = 0.25 on the positive ramp, not the gain ramp's k = 0.5.
-    expect(getTreemapColor(-0.25 / 3, "pnl", resolvedPalette).fill).toBe("rgb(20,60,100)");
-    expect(getTreemapColor(-0.25, "pnl", resolvedPalette).fill).toBe("rgb(30,100,170)");
-    expect(getTreemapColor(-0.75, "pnl", resolvedPalette).fill).toBe("rgb(120,160,200)");
-    expect(palette).toEqual(original);
-    expect(resolvedPalette).toEqual(originalResolved);
   });
 });

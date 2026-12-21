@@ -80,18 +80,3 @@ it.each([false, true])(
     expect(screen.queryByText("settings:appearance_menu_bar")).not.toBeInTheDocument();
   },
 );
-
-it("offers one upstream gain-colour control", () => {
-  context.settings.gainColors = "red-up-blue-down";
-  const original = structuredClone(context.settings);
-  render(<AppearanceForm />);
-  expect(
-    screen.getAllByRole("group", { name: "settings:appearance_gain_colors_title" }),
-  ).toHaveLength(1);
-  expect(
-    screen.getByRole("button", { name: "settings:appearance_gain_colors_red_up_blue_down" }),
-  ).toHaveAttribute("aria-pressed", "true");
-  fireEvent.click(screen.getByRole("button", { name: "settings:appearance_gain_colors_green_up" }));
-  expect(context.updateSettings).toHaveBeenCalledWith({ gainColors: "green-up" });
-  expect(context.settings).toEqual(original);
-});

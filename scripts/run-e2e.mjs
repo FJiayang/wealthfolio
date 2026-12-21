@@ -1,10 +1,9 @@
 import { spawn } from "node:child_process";
-import { realpathSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { stopServer } from "./e2e-server.mjs";
+import { cleanupOnSignals, spawnServer, stopServer } from "./e2e-server.mjs";
 import { prepE2eEnv } from "./prep-e2e.mjs";
 
 // Each Playwright worker gets its own server and database, on consecutive ports
@@ -53,55 +52,29 @@ const buildHealthUrl = (base, path = "/") =>
 export const waitForServer = async (
   url,
   serverProcess,
-  { path = "/", timeout = 60_000, interval = 500, requestTimeout = 5_000 } = {},
+  { path = "/", timeout = 60_000, interval = 500 } = {},
 ) => {
   const deadline = Date.now() + timeout;
   const healthUrl = buildHealthUrl(url, path);
-  let lastStatus;
-  let lastError;
-  const stopped = new AbortController();
-  const onExit = (code, signal) =>
-    stopped.abort(new Error(`Dev server exited prematurely (${signal || code})`));
-  const onError = (error) => stopped.abort(error);
-  serverProcess.once("exit", onExit);
-  serverProcess.once("error", onError);
 
-  try {
-    while (Date.now() < deadline) {
-      if (serverProcess.exitCode !== null || serverProcess.signalCode) {
-        throw new Error(
-          `Dev server exited prematurely (${serverProcess.signalCode || serverProcess.exitCode})`,
-        );
-      }
-      if (stopped.signal.aborted) throw stopped.signal.reason;
-
-      try {
-        const response = await fetch(healthUrl, {
-          method: "GET",
-          signal: AbortSignal.any([
-            stopped.signal,
-            AbortSignal.timeout(Math.max(1, Math.min(requestTimeout, deadline - Date.now()))),
-          ]),
-        });
-        await response.body?.cancel();
-        if (response.ok) return;
-        lastStatus = response.status;
-        lastError = undefined;
-      } catch (error) {
-        if (stopped.signal.aborted) throw stopped.signal.reason;
-        lastError = error.message;
-      }
-
-      const remaining = deadline - Date.now();
-      if (remaining > 0) await setTimeout(Math.min(interval, remaining));
+  while (Date.now() < deadline) {
+    if (serverProcess.exitCode !== null) {
+      throw new Error(`Dev server exited prematurely with code ${serverProcess.exitCode}`);
     }
 
-    const details = [lastStatus && `HTTP ${lastStatus}`, lastError].filter(Boolean).join("; ");
-    throw new Error(`Timed out waiting for ${healthUrl}: ${details || "no response"}`);
-  } finally {
-    serverProcess.removeListener("exit", onExit);
-    serverProcess.removeListener("error", onError);
+    try {
+      const response = await fetch(healthUrl, { method: "GET" });
+      if (response.ok) {
+        return;
+      }
+    } catch (error) {
+      // continue until service responds
+    }
+
+    await setTimeout(interval);
   }
+
+  throw new Error(`Timed out waiting for ${healthUrl}`);
 };
 
 // `/` needs a web build in dist/; the health route answers without one.
@@ -202,7 +175,10 @@ const checkTestsMatch = () =>
     });
   });
 
-const runWithPreparedEnv = async (dataDirectory) => {
+const run = async () => {
+  if (!shouldUseUi) await checkTestsMatch();
+  const dataDirectory = await prepE2eEnv();
+
   // Tests run against the built app, not the Vite dev server: every test opens
   // a fresh browser, and a cold dev-server load fetches ~1,400 modules (1.7-7 s)
   // where the bundle takes about 1 s. `VITE_E2E` keeps the `?dir=` and `?swipe=`
@@ -215,38 +191,21 @@ const runWithPreparedEnv = async (dataDirectory) => {
   // Specs change app-wide settings and read whole-database totals, so workers
   // can't share a database: each gets its own server, data folder and port.
   const urls = Array.from({ length: WORKERS }, (_, index) => workerUrl(index));
-  const servers = await Promise.all(
-    urls.map(async (url, index) => {
-      const folder = join(dataDirectory, `worker-${index}`);
-      await mkdir(folder, { recursive: true });
-      return spawnCommand("node", [join(REPO_ROOT, "scripts", "dev-web.mjs"), "--server-only"], {
-        WEALTHFOLIO_E2E: "1",
-        WEALTHFOLIO_FIXTURE_DIR: QUOTE_FIXTURE_DIR,
-        WEALTHFOLIO_FIXTURE_AS_OF: process.env.WEALTHFOLIO_FIXTURE_AS_OF || "2026-05-12",
-        // dev:web keeps a shell value over .env.web; the agent access specs need MCP on.
-        WF_MCP_ENABLED: "true",
-        RUST_LOG: process.env.WF_E2E_RUST_LOG || DEFAULT_RUST_LOG,
-        WF_STATIC_DIR: join(REPO_ROOT, "dist"),
-        WF_LISTEN_ADDR: `127.0.0.1:${new URL(url).port}`,
-        WF_DATA_DIR: folder,
-        WF_DB_PATH: join(folder, "app.db"),
-        WF_SECRET_FILE: join(folder, "vault.bin"),
-        WF_ADDONS_DIR: join(folder, "addons"),
-      });
-    }),
-  );
+  const folders = urls.map((_, index) => join(dataDirectory, `worker-${index}`));
+  await Promise.all(folders.map((folder) => mkdir(folder, { recursive: true })));
+  const servers = [];
 
-  let cleanupPromise;
-  const cleanup = () =>
-    (cleanupPromise ??= Promise.all(servers.map((server) => stopServer(server, "SIGTERM"))));
+  const cleanup = (signal = "SIGINT") =>
+    Promise.all(servers.map((server) => stopServer(server, signal)));
 
   const handleSignal = () => {
-    process.exitCode = 1;
-    cleanup().catch(console.error);
+    cleanup().catch(() => {});
   };
 
   process.once("SIGINT", handleSignal);
   process.once("SIGTERM", handleSignal);
+  process.once("exit", handleSignal);
+  cleanupOnSignals(cleanup, ["SIGHUP"]);
 
   // Helpers pick a worker's server from Playwright's parallel index.
   const testEnv = {
@@ -256,6 +215,29 @@ const runWithPreparedEnv = async (dataDirectory) => {
   };
 
   try {
+    for (const [index, url] of urls.entries()) {
+      const folder = folders[index];
+      servers.push(
+        spawnServer("node", [join(REPO_ROOT, "scripts", "dev-web.mjs"), "--server-only"], {
+          env: {
+            ...process.env,
+            WEALTHFOLIO_E2E: "1",
+            WEALTHFOLIO_FIXTURE_DIR: QUOTE_FIXTURE_DIR,
+            WEALTHFOLIO_FIXTURE_AS_OF: process.env.WEALTHFOLIO_FIXTURE_AS_OF || "2026-05-12",
+            // dev:web keeps a shell value over .env.web; the agent access specs need MCP on.
+            WF_MCP_ENABLED: "true",
+            RUST_LOG: process.env.WF_E2E_RUST_LOG || DEFAULT_RUST_LOG,
+            WF_STATIC_DIR: join(REPO_ROOT, "dist"),
+            WF_LISTEN_ADDR: `127.0.0.1:${new URL(url).port}`,
+            WF_DATA_DIR: folder,
+            WF_DB_PATH: join(folder, "app.db"),
+            WF_SECRET_FILE: join(folder, "vault.bin"),
+            WF_ADDONS_DIR: join(folder, "addons"),
+          },
+        }),
+      );
+    }
+
     console.log(`Waiting for ${WORKERS} servers...`);
     await Promise.all(
       urls.map(async (url, index) => {
@@ -310,43 +292,12 @@ const runWithPreparedEnv = async (dataDirectory) => {
       failure ??= error;
     });
     if (failure) throw failure;
-  } catch (error) {
-    process.exitCode = 1;
-    throw error;
   } finally {
-    try {
-      await cleanup();
-    } catch (error) {
-      if (!process.exitCode) throw error;
-      console.error(error);
-    } finally {
-      process.removeListener("SIGINT", handleSignal);
-      process.removeListener("SIGTERM", handleSignal);
-    }
+    await cleanup();
   }
 };
 
-const run = async () => {
-  if (!shouldUseUi) await checkTestsMatch();
-  const envPath = join(REPO_ROOT, ".env.web");
-  let originalEnv;
-  try {
-    originalEnv = await readFile(envPath, "utf8");
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-    originalEnv = await readFile(`${envPath}.example`, "utf8");
-  }
-  try {
-    await runWithPreparedEnv(await prepE2eEnv());
-  } finally {
-    await writeFile(envPath, originalEnv);
-  }
-};
-
-if (
-  process.argv[1] &&
-  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
-) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   run().catch((error) => {
     console.error(error);
     process.exitCode = 1;

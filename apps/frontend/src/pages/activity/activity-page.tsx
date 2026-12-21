@@ -17,7 +17,6 @@ import { ActivityType } from "@/lib/constants";
 import { debounce } from "@/lib/debounce";
 import { QueryKeys } from "@/lib/query-keys";
 import { Account, AccountScope, ActivityDetails } from "@/lib/types";
-import { formatDateISO } from "@/lib/utils";
 import { AlternativeAssetQuickAddModal } from "@/pages/asset/alternative-assets";
 import { useQuery } from "@tanstack/react-query";
 import type { SortingState } from "@tanstack/react-table";
@@ -44,15 +43,16 @@ import { useActivityActionDialogs } from "./hooks/use-activity-action-dialogs";
 import { isConversionActivity } from "./utils/conversion-counterpart";
 import { useActivitySearch, type ActivityStatusFilter } from "./hooks/use-activity-search";
 import {
+  ACTIVITY_DATE_RANGE_KEY,
+  fromDateRange,
+  toDateRange,
+  type ActivityDateRangeFilter,
+} from "./utils/date-range-filter";
+import {
   clearActivityUrlFilters,
   resolveActivityTabFromUrlFilters,
   resolveActivityUrlFilters,
 } from "./utils/url-filters";
-
-interface ActivityDateRangeFilter {
-  from?: string;
-  to?: string;
-}
 
 interface InvestmentFilterOverrides {
   accountScope?: AccountScope;
@@ -66,26 +66,6 @@ interface InvestmentFilterOverrides {
 const ALL_ACCOUNT_SCOPE: AccountScope = { type: "all" };
 const EMPTY_ACTIVITY_TYPES: ActivityType[] = [];
 const EMPTY_INSTRUMENT_TYPES: string[] = [];
-
-function parseLocalDate(value?: string): Date | undefined {
-  if (!value) return undefined;
-  const [year, month, day] = value.split("-").map(Number);
-  if (!year || !month || !day) return undefined;
-  return new Date(year, month - 1, day);
-}
-
-function toDateRange(value: ActivityDateRangeFilter): DateRange | undefined {
-  const from = parseLocalDate(value.from);
-  const to = parseLocalDate(value.to);
-  return from || to ? { from, to } : undefined;
-}
-
-function fromDateRange(range: DateRange | undefined): ActivityDateRangeFilter {
-  return {
-    ...(range?.from ? { from: formatDateISO(range.from) } : {}),
-    ...(range?.to ? { to: formatDateISO(range.to) } : {}),
-  };
-}
 
 interface ActivityPageProps {
   initialAction?: "transfer-holdings";
@@ -150,7 +130,7 @@ const ActivityPage = ({ initialAction }: ActivityPageProps) => {
   const [persistedStatusFilter, setPersistedStatusFilter] =
     usePersistentState<ActivityStatusFilter>("activity-filter-status", "all");
   const [selectedDateRange, setSelectedDateRange] = usePersistentState<ActivityDateRangeFilter>(
-    "activity-filter-date-range",
+    ACTIVITY_DATE_RANGE_KEY,
     {},
   );
   const [searchInput, setSearchInput] = usePersistentState<string>("activity-filter-search", "");
@@ -399,6 +379,12 @@ const ActivityPage = ({ initialAction }: ActivityPageProps) => {
     return accounts.filter((a) => !excluded.has(a.id));
   }, [accounts, spendingAccountIds, isSpendingEnabled]);
 
+  // Each account's type, so a row menu can offer a card's own actions.
+  const accountTypeById = useMemo(
+    () => new Map(accounts.map((account) => [account.id, account.accountType])),
+    [accounts],
+  );
+
   const investmentAccountIds = useMemo(
     () => investmentAccounts.map((a) => a.id),
     [investmentAccounts],
@@ -421,6 +407,7 @@ const ActivityPage = ({ initialAction }: ActivityPageProps) => {
         label: account.name,
         currency: account.currency,
         accountType: account.accountType,
+        platformId: account.platformId,
         group: account.group,
         restrictionLevel: getActivityRestrictionLevel(account),
       }));
@@ -439,6 +426,7 @@ const ActivityPage = ({ initialAction }: ActivityPageProps) => {
           label: account.name,
           currency: account.currency,
           accountType: account.accountType,
+          platformId: account.platformId,
           group: account.group,
           restrictionLevel: getActivityRestrictionLevel(account),
         })),
@@ -818,8 +806,10 @@ const ActivityPage = ({ initialAction }: ActivityPageProps) => {
           onDuplicate={handleDuplicate}
           onLinkTransfer={handleLinkTransfer}
           onUnlinkTransfer={handleUnlinkTransfer}
+          accountTypeById={accountTypeById}
           filtersActive={investmentsFiltersActive}
           onAdd={() => handleEdit(undefined)}
+          onImport={() => navigate("/import")}
           showConnectAccountLink={showConnectAccountLink}
           onClearFilters={clearInvestmentsFilters}
           onLoadMore={infiniteSearch.fetchNextPage}
@@ -856,8 +846,10 @@ const ActivityPage = ({ initialAction }: ActivityPageProps) => {
           handleDelete={handleDelete}
           onLinkTransfer={handleLinkTransfer}
           onUnlinkTransfer={handleUnlinkTransfer}
+          accountTypeById={accountTypeById}
           filtersActive={investmentsFiltersActive}
           onAdd={() => handleEdit(undefined)}
+          onImport={() => navigate("/import")}
           showConnectAccountLink={showConnectAccountLink}
           onClearFilters={clearInvestmentsFilters}
           onLoadMore={infiniteSearch.fetchNextPage}

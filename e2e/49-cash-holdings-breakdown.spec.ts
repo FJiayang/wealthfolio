@@ -1,11 +1,5 @@
 import { expect, test } from "@playwright/test";
-import {
-  BASE_URL,
-  completeOnboardingIfNeeded,
-  gotoAppPath,
-  trackPortfolioUpdates,
-  waitForPortfolioUpdates,
-} from "./helpers";
+import { BASE_URL, completeOnboardingIfNeeded, gotoAppPath } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -57,10 +51,7 @@ for (const width of [1440, 390]) {
       test.setTimeout(90_000);
       // Pick the saved scope with the desktop selector before exercising either viewport.
       await page.setViewportSize({ width: 1440, height: 900 });
-      await trackPortfolioUpdates(page);
       await gotoAppPath(page, `/holdings?dir=${direction}`);
-      // Settle the startup refresh before counting requests from opening the sheet.
-      await waitForPortfolioUpdates(page);
       await page.getByRole("combobox", { name: "All Accounts" }).click();
       await page.getByRole("option", { name: portfolioName }).click();
       await page.setViewportSize({ width, height: 900 });
@@ -116,7 +107,8 @@ for (const width of [1440, 390]) {
       await expect(euros.getByRole("link", { name: /Cash savings/ })).toContainText("-€100");
       await expect(euros.getByLabel("Total")).toContainText("€0");
       await expect(euros.getByText(/%/)).toHaveCount(0);
-      expect(breakdownRequests.at(-1)?.body).toMatchObject({
+      expect(breakdownRequests).toHaveLength(2);
+      expect(breakdownRequests[1].body).toMatchObject({
         assetId: "cash:EUR",
         filter: { type: "portfolio" },
       });

@@ -263,6 +263,7 @@ async fn benchmark_performance_uses_saved_quotes_without_provider_calls() {
         h.sources.clone(),
         h.valuation_repo.clone(),
         h.lot_repo.clone(),
+        Arc::new(InMemorySettings::default()),
     );
     // The fixture quote service panics if the provider-fetch method is called.
     let result = service
@@ -276,7 +277,7 @@ async fn benchmark_performance_uses_saved_quotes_without_provider_calls() {
         )
         .await
         .unwrap();
-    assert!(!result.series.is_empty());
+    assert!(!result.returns.twr.series.is_empty());
     let missing = service
         .calculate_performance_history(
             "symbol",
@@ -288,7 +289,7 @@ async fn benchmark_performance_uses_saved_quotes_without_provider_calls() {
         )
         .await
         .unwrap();
-    assert_eq!(missing.series, result.series);
+    assert_eq!(missing.returns.twr.series, result.returns.twr.series);
     assert!(!missing.data_quality.warnings.is_empty());
     assert_eq!(missing.summary.quality, missing.data_quality.status);
     assert!(missing
@@ -308,7 +309,7 @@ async fn benchmark_performance_uses_saved_quotes_without_provider_calls() {
         )
         .await
         .unwrap();
-    assert_eq!(trailing_gap.series, result.series);
+    assert_eq!(trailing_gap.returns.twr.series, result.returns.twr.series);
     assert!(!trailing_gap.data_quality.warnings.is_empty());
     let empty = service
         .calculate_performance_history(
@@ -321,7 +322,7 @@ async fn benchmark_performance_uses_saved_quotes_without_provider_calls() {
         )
         .await
         .unwrap();
-    assert!(empty.series.is_empty());
+    assert!(empty.returns.twr.series.is_empty());
 }
 
 #[tokio::test]

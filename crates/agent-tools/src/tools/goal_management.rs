@@ -39,7 +39,7 @@ business_tool!(
     UpdateGoal,
     UpdateGoalArgs,
     "update_goal",
-    "Update a complete goal returned by get_goal. Currency follows the application base currency.",
+    "Update a complete goal returned by get_goals. Currency follows the application base currency.",
     json!({"type":"object","properties":{"goalId":{"type":"string"},"input":{"type":"object","properties":{"goalType":{"type":"string"},"title":{"type":"string"},"description":{"type":"string"},"targetAmount":{"type":"number"},"statusLifecycle":{"type":"string"},"statusHealth":{"type":"string"},"priority":{"type":"integer"},"coverImageKey":{"type":"string"},"startDate":{"type":"string"},"targetDate":{"type":["string","null"]},"id":{"type":"string"},"createdAt":{"type":"string"},"updatedAt":{"type":"string"}},"required":["id","goalType","title","statusLifecycle","statusHealth","priority","createdAt","updatedAt"]}},"required":["goalId","input"]}),
     [AgentScope::FinancialPlanningWrite],
     Write,
@@ -53,23 +53,6 @@ business_tool!(
         goal.goal.currency = Some(env.base_currency());
         output(env.goal_service().update_goal(goal).await?)
     }
-);
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct GetGoalArgs {
-    pub goal_id: String,
-}
-
-business_tool!(
-    GetGoal,
-    GetGoalArgs,
-    "get_goal",
-    "Get a complete goal including its saved progress summary.",
-    json!({"type":"object","properties":{"goalId":{"type":"string"}},"required":["goalId"]}),
-    [AgentScope::FinancialPlanningRead],
-    Read,
-    |env, args| { output(env.goal_service().get_goal(&args.goal_id)?) }
 );
 
 #[derive(Deserialize)]
@@ -210,26 +193,10 @@ business_tool!(
     }
 );
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct RefreshAllGoalSummariesArgs {}
-
-business_tool!(RefreshAllGoalSummaries, RefreshAllGoalSummariesArgs, "refresh_all_goal_summaries",
-    "Refresh all goal progress summaries using current valuations. Does not rebuild portfolio history.",
-    json!({"type":"object","properties":{},"required":[]}), [AgentScope::FinancialPlanningWrite, AgentScope::HoldingsRead], Write, |env, args| {
-        let _ = args;
-        let mut goals = Vec::new();
-        // Preserve this tool's all-goal, fail-on-error contract. The upstream
-        // bulk helper selects active goals and isolates per-goal errors instead.
-        for goal in env.goal_service().get_goals()? { goals.push(env.goal_service().refresh_goal_summary(&goal.id).await?); }
-        output(goals)
-    });
-
 pub fn tools() -> Vec<Arc<dyn AgentTool>> {
     vec![
         Arc::new(CreateGoal),
         Arc::new(UpdateGoal),
-        Arc::new(GetGoal),
         Arc::new(GetGoalFunding),
         Arc::new(GetGoalPlan),
         Arc::new(SaveGoalFunding),
@@ -237,7 +204,6 @@ pub fn tools() -> Vec<Arc<dyn AgentTool>> {
         Arc::new(RefreshGoalSummary),
         Arc::new(GetRetirementOverview),
         Arc::new(GetSaveUpOverview),
-        Arc::new(RefreshAllGoalSummaries),
     ]
 }
 

@@ -31,6 +31,7 @@ pub enum AgentScope {
     HoldingsWrite,
     FinancialPlanningWrite,
     MarketDataRead,
+    MarketDataConfigure,
     SpendingWrite,
     BudgetWrite,
 }
@@ -57,6 +58,7 @@ impl AgentScope {
         AgentScope::HoldingsWrite,
         AgentScope::FinancialPlanningWrite,
         AgentScope::MarketDataRead,
+        AgentScope::MarketDataConfigure,
         AgentScope::SpendingWrite,
         AgentScope::BudgetWrite,
     ];
@@ -96,6 +98,7 @@ impl AgentScope {
             AgentScope::HoldingsWrite => "holdings:write",
             AgentScope::FinancialPlanningWrite => "financial-planning:write",
             AgentScope::MarketDataRead => "market-data:read",
+            AgentScope::MarketDataConfigure => "market-data:configure",
             AgentScope::SpendingRead => "spending:read",
             AgentScope::SpendingWrite => "spending:write",
             AgentScope::BudgetWrite => "budget:write",
@@ -405,22 +408,6 @@ mod tests {
 #[cfg(test)]
 mod request_validation_tests {
     use super::*;
-    #[test]
-    fn retired_instruction_scopes_are_ignored_for_existing_tokens_and_rejected_for_new_grants() {
-        let retired = [
-            "trade-instructions:read",
-            "trade-instructions:write",
-            "trade-instructions:create",
-        ];
-        assert_eq!(AgentScopeSet::from_strs(retired), AgentScopeSet::new());
-        assert_eq!(
-            AgentScopeSet::from_strs(retired.into_iter().chain(["accounts:read"])),
-            AgentScopeSet::from_strs(["accounts:read"])
-        );
-        for scope in retired {
-            assert!(validate_requested_scopes(&["accounts:read".into(), scope.into()]).is_err());
-        }
-    }
     #[test]
     fn token_permission_edits_validate_the_complete_replacement() {
         assert!(validate_requested_scopes(&[]).is_err());

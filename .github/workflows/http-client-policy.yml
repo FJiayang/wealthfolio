@@ -1,15 +1,19 @@
 name: HTTP client policy
 
 on:
-  workflow_call:
+  pull_request:
+    paths:
+      - "crates/http/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/http-client-policy.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group:
-    ${{ github.workflow }}-http-client-policy-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -18,7 +22,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
+        # This fork only deploys on Linux Docker; run Linux TLS/HTTP checks on fork PRs.
+        os:
+          ${{ fromJSON((github.repository == 'FJiayang/wealthfolio' && github.event_name !=
+          'workflow_dispatch') && '["ubuntu-latest"]' || '["macos-latest", "windows-latest",
+          "ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
@@ -27,8 +35,7 @@ jobs:
       CARGO_PROFILE_TEST_DEBUG: 0
     steps:
       - uses: actions/checkout@v4
-      - name: Setup repository Rust toolchain
-        run: rustup show active-toolchain
+      - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           # Restore only: a PR's copy is readable only by that PR and competes

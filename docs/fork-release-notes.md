@@ -12,7 +12,21 @@ See [fork maintenance](fork-maintenance.md) for provenance and publishing rules.
 Historical `v3.10.0.1`–`v3.10.0.7` tags are migrated aliases, not new builds; a
 Git tag alone does not establish Docker image availability.
 
-## v3.13.0.1 — Unreleased
+## v3.14.0.1 — Unreleased
+
+- Merge
+  [upstream v3.14.0](https://github.com/wealthfolio/wealthfolio/releases/tag/v3.14.0).
+  Back up the database before upgrading. Asset logos move to shared image
+  storage, and account performance gains account-currency valuations.
+- Existing agent tokens retain their grants. Configuring public custom feeds
+  requires the new `market-data:configure` permission. Duplicate/legacy fork MCP
+  tools (including asset-logo shims, account/asset/snapshot/target/FX
+  duplicates, and retired `trade-instructions:*` scope compatibility) are
+  removed in favor of upstream v3.14.0 tools and validations.
+- Benchmark comparisons use locally saved prices across charts. Fetch missing
+  history manually or let the daily update fill it.
+
+## v3.13.0.1
 
 - Merge upstream 3.13.0 and the two subsequent main commits through
   `52008d76ecb38e70442d7786c662e7188d078f96`. See the

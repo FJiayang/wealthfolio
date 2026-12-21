@@ -1,10 +1,7 @@
 import {
   CalendarDate,
   CalendarDateTime,
-  fromDate,
   getLocalTimeZone,
-  toCalendarDate,
-  toCalendarDateTime,
   now,
   parseDate,
   parseDateTime,
@@ -12,15 +9,16 @@ import {
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Icons } from "./icons";
+// Per-component entry points: the react-aria-components index loads every component.
+import { Button } from "react-aria-components/Button";
 import {
-  Button,
   DateValue,
-  Dialog,
-  Group,
-  Popover,
   DatePicker as RacDatePicker,
   DatePickerProps as RacDatePickerProps,
-} from "react-aria-components";
+} from "react-aria-components/DatePicker";
+import { Dialog } from "react-aria-components/Dialog";
+import { Group } from "react-aria-components/Group";
+import { Popover } from "react-aria-components/Popover";
 
 import { Calendar } from "./calendar-rac";
 import { DateInput } from "./datefield-rac";
@@ -33,7 +31,6 @@ import { SheetScreen, useInSheetNavigation } from "./sheet-navigation";
 function toDateValue(
   value: Date | string | undefined,
   granularity: "day" | "hour" | "minute" | "second",
-  timeZone?: string,
 ): DateValue | null {
   if (!value) return null;
 
@@ -41,10 +38,6 @@ function toDateValue(
 
   if (value instanceof Date) {
     if (!Number.isFinite(value.getTime())) return null;
-    if (timeZone) {
-      const zoned = fromDate(value, timeZone);
-      return hasTimeGranularity ? toCalendarDateTime(zoned) : toCalendarDate(zoned);
-    }
 
     if (hasTimeGranularity) {
       return new CalendarDateTime(
@@ -81,9 +74,9 @@ function toDateValue(
   return null;
 }
 
-function fromDateValue(value: DateValue | null, timeZone?: string): Date | undefined {
+function fromDateValue(value: DateValue | null): Date | undefined {
   if (value) {
-    return value.toDate(timeZone ?? getLocalTimeZone());
+    return value.toDate(getLocalTimeZone());
   }
   return undefined;
 }
@@ -97,8 +90,6 @@ interface DatePickerInputProps extends Omit<
   disabled?: boolean;
   className?: string;
   enableTime?: boolean;
-  /** Interpret and display values in this timezone; defaults to the browser timezone. */
-  timeZone?: string;
   timeGranularity?: "hour" | "minute" | "second";
   onInteractionEnd?: () => void;
   "data-testid"?: string;
@@ -112,7 +103,6 @@ export function DatePickerInput({
   disabled,
   className,
   enableTime,
-  timeZone,
   timeGranularity,
   onInteractionEnd,
   "data-testid": testId,
@@ -128,16 +118,13 @@ export function DatePickerInput({
     return "day";
   }, [enableTime, timeGranularity]);
 
-  const racValue = React.useMemo(
-    () => toDateValue(value, actualGranularity, timeZone),
-    [value, actualGranularity, timeZone],
-  );
+  const racValue = React.useMemo(() => toDateValue(value, actualGranularity), [value, actualGranularity]);
 
   const handleRacChange = React.useCallback(
     (newValue: DateValue | null) => {
-      onChange(fromDateValue(newValue, timeZone));
+      onChange(fromDateValue(newValue));
     },
-    [onChange, timeZone],
+    [onChange],
   );
 
   // In a phone form's sheet the calendar opens as a screen of that sheet, full

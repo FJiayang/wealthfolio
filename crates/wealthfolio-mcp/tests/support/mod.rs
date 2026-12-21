@@ -12,27 +12,9 @@ impl AgentEnvironment for TaxonomyEnv {
         unimplemented!("unused provider diagnostics service")
     }
 
-    fn allocation_target_service(
-        &self,
-    ) -> Arc<dyn wealthfolio_core::portfolio::allocation_targets::AllocationTargetServiceTrait>
-    {
-        unimplemented!("TaxonomyEnv")
-    }
-
-    fn asset_logo_service(&self) -> Arc<dyn wealthfolio_core::assets::AssetLogoServiceTrait> {
-        unimplemented!("TaxonomyEnv")
-    }
-
-    fn drift_service(
-        &self,
-    ) -> Arc<dyn wealthfolio_core::portfolio::allocation_targets::DriftServiceTrait> {
-        unimplemented!("TaxonomyEnv")
-    }
-
     fn events_service(&self) -> Arc<wealthfolio_spending::events::EventsService> {
         unimplemented!("TaxonomyEnv")
     }
-
     fn allocation_worksheet_service(
         &self,
     ) -> Arc<dyn wealthfolio_core::portfolio::allocation_targets::AllocationWorksheetServiceTrait>

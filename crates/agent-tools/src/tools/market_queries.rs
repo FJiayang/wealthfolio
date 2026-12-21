@@ -9,65 +9,6 @@ use std::sync::Arc;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct ListAssetLogosArgs {}
-
-business_tool!(
-    ListAssetLogos,
-    ListAssetLogosArgs,
-    "list_asset_logos",
-    "Read locally stored asset logo data.",
-    json!({"type":"object","properties":{},"required":[]}),
-    [AgentScope::HoldingsRead],
-    Read,
-    |env, args| {
-        let _ = args;
-        output(env.asset_logo_service().list_asset_logos()?)
-    }
-);
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct GetAssetLogoArgs {
-    pub asset_id: String,
-}
-
-business_tool!(
-    GetAssetLogo,
-    GetAssetLogoArgs,
-    "get_asset_logo",
-    "Read locally stored asset logo data.",
-    json!({"type":"object","properties":{"assetId":{"type":"string"}},"required":["assetId"]}),
-    [AgentScope::HoldingsRead],
-    Read,
-    |env, args| { output(env.asset_logo_service().get_asset_logo(&args.asset_id)?) }
-);
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct UpsertAssetLogoArgs {
-    pub asset_id: String,
-    pub input: wealthfolio_core::assets::UpsertAssetLogo,
-}
-
-business_tool!(
-    UpsertAssetLogo,
-    UpsertAssetLogoArgs,
-    "upsert_asset_logo",
-    "Save base64 PNG logo content using existing size and image validation; no file paths or URLs.",
-    json!({"type":"object","properties":{"assetId":{"type":"string"},"input":{"type":"object","properties":{"dataBase64":{"type":"string"}},"required":["dataBase64"]}},"required":["assetId","input"]}),
-    [AgentScope::AssetsWrite],
-    Write,
-    |env, args| {
-        output(
-            env.asset_logo_service()
-                .upsert_asset_logo(&args.asset_id, args.input)
-                .await?,
-        )
-    }
-);
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct SearchSymbolArgs {
     pub query: String,
 }
@@ -99,33 +40,6 @@ business_tool!(ResolveSymbolQuote, ResolveSymbolQuoteArgs, "resolve_symbol_quote
     json!({"type":"object","properties":{"symbol":{"type":"string"},"exchangeMic":{"type":"string"},"instrumentType":{"type":"string"},"quoteCcy":{"type":"string"},"providerId":{"type":"string"},"providerSymbol":{"type":"string"}},"required":["symbol"]}), [AgentScope::HoldingsRead], Read, |env, args| {
         output(env.quote_service().resolve_symbol_quote(&args.symbol, args.exchange_mic.as_deref(), args.instrument_type.as_ref(), args.quote_ccy.as_deref(), args.provider_id.as_deref(), args.provider_symbol.as_deref()).await?)
     });
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct GetLatestQuotesArgs {
-    pub asset_ids: Vec<String>,
-}
-
-business_tool!(
-    GetLatestQuotes,
-    GetLatestQuotesArgs,
-    "get_latest_quotes",
-    "Read locally stored latest quote snapshots for asset IDs; no provider refresh.",
-    json!({"type":"object","properties":{"assetIds":{"type":"array","items":{"type":"string"},"maxItems":100}},"required":["assetIds"]}),
-    [AgentScope::MarketDataRead],
-    Read,
-    |env, args| {
-        if args.asset_ids.len() > 100 {
-            return Err(AgentToolError::InvalidInput(
-                "At most 100 items per call".into(),
-            ));
-        }
-        output(
-            env.quote_service()
-                .get_latest_quotes_snapshot(&args.asset_ids)?,
-        )
-    }
-);
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -168,34 +82,6 @@ business_tool!(FetchDividends, FetchDividendsArgs, "fetch_dividends",
     json!({"type":"object","properties":{"symbol":{"type":"string"},"exchangeMic":{"type":"string"},"instrumentType":{"type":"string"},"quoteCcy":{"type":"string"},"providerId":{"type":"string"},"startDate":{"type":"string"},"endDate":{"type":"string"}},"required":["symbol"]}), [AgentScope::MarketDataRead], Read, |env, args| {
         output(env.quote_service().fetch_dividends(wealthfolio_core::quotes::FetchDividendsParams { symbol: args.symbol, exchange_mic: args.exchange_mic, instrument_type: args.instrument_type, quote_ccy: args.quote_ccy, preferred_provider: args.provider_id, start: args.start_date, end: args.end_date }).await?)
     });
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct GetExchangeRatesForDatesArgs {
-    pub pairs: Vec<wealthfolio_core::fx::ExchangeRateDateQuery>,
-}
-
-business_tool!(
-    GetExchangeRatesForDates,
-    GetExchangeRatesForDatesArgs,
-    "get_exchange_rates_for_dates",
-    "Resolve historical rates from local storage; each pair returns a rate or error.",
-    json!({"type":"object","properties":{"pairs":{"type":"array","items":{"type":"object","properties":{"fromCurrency":{"type":"string"},"toCurrency":{"type":"string"},"date":{"type":"string"}},"required":["fromCurrency","toCurrency","date"]},"maxItems":100}},"required":["pairs"]}),
-    [AgentScope::MarketDataRead],
-    Read,
-    |env, args| {
-        if args.pairs.len() > 100 {
-            return Err(AgentToolError::InvalidInput(
-                "At most 100 items per call".into(),
-            ));
-        }
-        output(
-            env.fx_service()
-                .ok_or_else(|| AgentToolError::ExecutionFailed("fx_service is unavailable".into()))?
-                .get_exchange_rates_for_dates(args.pairs),
-        )
-    }
-);
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -254,15 +140,10 @@ business_tool!(
 
 pub fn tools() -> Vec<Arc<dyn AgentTool>> {
     vec![
-        Arc::new(ListAssetLogos),
-        Arc::new(GetAssetLogo),
-        Arc::new(UpsertAssetLogo),
         Arc::new(SearchSymbol),
         Arc::new(ResolveSymbolQuote),
-        Arc::new(GetLatestQuotes),
         Arc::new(GetExchanges),
         Arc::new(FetchDividends),
-        Arc::new(GetExchangeRatesForDates),
         Arc::new(AddExchangeRate),
         Arc::new(UpdateExchangeRate),
     ]

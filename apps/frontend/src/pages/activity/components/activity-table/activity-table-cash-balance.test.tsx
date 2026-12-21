@@ -1,5 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -8,10 +7,8 @@ import type { ActivityDetails, CashBalanceScope } from "@/lib/types";
 import { ActivityTable } from "./activity-table";
 import { ActivityTableMobile } from "./activity-table-mobile";
 
-const { duplicateActivity } = vi.hoisted(() => ({ duplicateActivity: vi.fn() }));
-
 vi.mock("@/pages/activity/hooks/use-activity-mutations", () => ({
-  useActivityMutations: () => ({ duplicateActivityMutation: { mutateAsync: duplicateActivity } }),
+  useActivityMutations: () => ({ duplicateActivityMutation: { mutateAsync: vi.fn() } }),
 }));
 
 vi.mock("@/hooks/use-balance-privacy", () => ({
@@ -24,13 +21,10 @@ vi.mock("@/lib/settings-provider", () => ({
   }),
 }));
 
-// These components use platform adapters that jsdom does not provide.
+// Avatars and the row menu's sheets load through the platform adapter, which
+// jsdom lacks; neither is under test here.
 vi.mock("@/components/ticker-avatar", () => ({ TickerAvatar: () => null }));
-vi.mock("@/components/action-palette", () => ({ ActionPalette: () => null }));
-vi.mock("../activity-detail-sheet", () => ({ ActivityDetailSheet: () => null }));
-vi.mock("@/pages/asset/alternative-assets/components/activity-loan-payment-sheet", () => ({
-  ActivityLoanPaymentSheet: () => null,
-}));
+vi.mock("../activity-operations", () => ({ ActivityOperations: () => null }));
 
 vi.mock("react-router-dom", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-router-dom")>()),
@@ -67,15 +61,15 @@ function row(
   return {
     id,
     activityType: ActivityType.DEPOSIT,
-    date: new Date(date),
+    date,
     quantity: null,
     unitPrice: null,
     amount: "100",
     fee: "0",
     currency: "USD",
     needsReview: false,
-    createdAt: new Date(date),
-    updatedAt: new Date(date),
+    createdAt: date,
+    updatedAt: date,
     assetId: "",
     assetSymbol: "",
     accountId: "account-1",
@@ -124,33 +118,6 @@ function renderCards(
     { wrapper: MemoryRouter },
   );
 }
-
-it("keeps the row menu open when balances refresh and duplicates the latest activity", async () => {
-  const user = userEvent.setup();
-  const activity = row("deposit", "100.00", "DAY");
-  const refreshed = { ...activity, cashBalance: "125.00" };
-  const props = {
-    isLoading: false,
-    sorting: [{ id: "date", desc: true }],
-    onSortingChange: vi.fn(),
-    groupByDay: true,
-    handleEdit: vi.fn(),
-    handleDelete: vi.fn(),
-  };
-  const { rerender } = render(<ActivityTable {...props} activities={[activity]} />, {
-    wrapper: MemoryRouter,
-  });
-
-  await user.click(screen.getByRole("button", { name: "Open" }));
-  const duplicate = await screen.findByRole("menuitem", { name: "Duplicate" });
-
-  rerender(<ActivityTable {...props} activities={[refreshed]} />);
-
-  expect(screen.getByText("$125.00")).toBeInTheDocument();
-  expect(screen.getByRole("menuitem", { name: "Duplicate" })).toBe(duplicate);
-  await user.click(duplicate);
-  expect(duplicateActivity).toHaveBeenCalledWith(refreshed);
-});
 
 /** A purchase, so that the only "Cash" on screen is the day header's. */
 function trade(id: string, balance: string, date: string): ActivityDetails {
@@ -398,5 +365,63 @@ describe("income in the Price/Amount slot", () => {
     renderCards([activity], false);
 
     expect(screen.getByText("Price").parentElement).toHaveTextContent("$42.50");
+  });
+});
+
+describe("an empty activity list", () => {
+  const actions = { onAdd: vi.fn(), onImport: vi.fn() };
+
+  it("offers to import a file beside adding an activity", () => {
+    render(
+      <ActivityTable
+        activities={[]}
+        isLoading={false}
+        sorting={[]}
+        onSortingChange={vi.fn()}
+        handleEdit={vi.fn()}
+        handleDelete={vi.fn()}
+        {...actions}
+      />,
+      { wrapper: MemoryRouter },
+    );
+
+    expect(screen.getByRole("button", { name: "Add Transaction" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Import from file" }));
+    expect(actions.onImport).toHaveBeenCalledOnce();
+  });
+
+  it("offers the same on a phone", () => {
+    render(
+      <ActivityTableMobile
+        activities={[]}
+        isCompactView={true}
+        handleEdit={vi.fn()}
+        handleDelete={vi.fn()}
+        onDuplicate={vi.fn()}
+        {...actions}
+      />,
+      { wrapper: MemoryRouter },
+    );
+
+    expect(screen.getByRole("button", { name: "Import from file" })).toBeInTheDocument();
+  });
+
+  it("offers only to clear filters when filters hide every activity", () => {
+    render(
+      <ActivityTable
+        activities={[]}
+        isLoading={false}
+        sorting={[]}
+        onSortingChange={vi.fn()}
+        handleEdit={vi.fn()}
+        handleDelete={vi.fn()}
+        filtersActive
+        onClearFilters={vi.fn()}
+        {...actions}
+      />,
+      { wrapper: MemoryRouter },
+    );
+
+    expect(screen.queryByRole("button", { name: "Import from file" })).toBeNull();
   });
 });

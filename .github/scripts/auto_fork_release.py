@@ -62,7 +62,7 @@ def tested_revision(run, pr):
             or run.get("status") != "completed" or run.get("head_sha") != pr["head"]["sha"]
             or run.get("path") != ".github/workflows/pr-check.yml"):
         return None
-    prefix = f"{REPOSITORY}/.github/workflows/browser-e2e.yml@"
+    prefix = f"{REPOSITORY}/.github/workflows/fork-release-check.yml@"
     refs = [item for item in run.get("referenced_workflows", [])
             if item.get("path", "").startswith(prefix)
             and item.get("ref") == f"refs/pull/{pr['number']}/merge"]
@@ -72,7 +72,7 @@ def tested_revision(run, pr):
 
 
 def verify_ci(api, pr, target):
-    # The mandatory reusable browser workflow records the actual merge-ref SHA,
+    # The mandatory reusable release-check workflow records the actual merge-ref SHA,
     # unlike run.head_sha, which is only the PR head. This binds CI to the base
     # and resulting tree without adding a separate receipt/artifact mechanism.
     query = urllib.parse.urlencode({"event": "pull_request", "head_sha": pr["head"]["sha"]})

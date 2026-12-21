@@ -245,7 +245,7 @@ impl ServerHandler for WealthfolioMcpHandler {
                     name,
                     args_summary,
                     AuditOutcome::Error,
-                    Some(tool.sanitize_error_for_audit(&err)),
+                    Some(message.clone()),
                 ))
                 .await;
                 Ok(CallToolResult::error(vec![ContentBlock::text(message)]).into())
@@ -262,7 +262,11 @@ mod tests {
     /// removes existing data: creating or importing activities can rewrite an
     /// asset's quote mode and that day's manual quote, and linking transfers
     /// rewrites both legs.
-    const ADDITIVE_TOOLS: &[&str] = &["commit_alternative_asset", "commit_categorization_rule"];
+    const ADDITIVE_TOOLS: &[&str] = &[
+        "commit_alternative_asset",
+        "commit_categorization_rule",
+        "create_custom_provider",
+    ];
 
     #[test]
     fn mcp_catalog_labels_each_tool_read_only_or_write() {

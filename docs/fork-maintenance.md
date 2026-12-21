@@ -10,9 +10,9 @@ For supported functionality and changes by version, see the
 
 ## Version contract
 
-- Upstream application version: `3.13.0`.
-- Next fork release tag: `v3.13.0.1`; exact Docker image tag:
-  `ghcr.io/fjiayang/wealthfolio:3.13.0.1`.
+- Upstream application version: `3.14.0`.
+- Next fork release tag: `v3.14.0.1`; exact Docker image tag:
+  `ghcr.io/fjiayang/wealthfolio:3.14.0.1`.
 - `fork-release.json` records the upstream version, fork revision, and exact
   upstream commit incorporated into the fork. The revision is reserved for the
   next release; editing this file does not itself publish anything.
@@ -27,17 +27,17 @@ For supported functionality and changes by version, see the
   revisions, prerelease suffixes, or reused tags. The tag must exactly match the
   release manifest at that commit.
 - Fork Docker releases publish the full four-component version, a commit SHA
-  alias, and `latest`. They do not publish upstream-shaped `3.13` or `3.13.0`
+  alias, and `latest`. They do not publish upstream-shaped `3.14` or `3.14.0`
   aliases. Prefer an exact version or image digest for reproducible deployments.
   `latest` is mutable; the automatic publication guard prevents older versions
   from moving it backwards.
 
-The current upstream base is commit `52008d76ecb38e70442d7786c662e7188d078f96`,
-including the stable `v3.13.0` release and two subsequent main commits.
-Application manifests remain at 3.13.0. Upstream synchronization uses a real
-merge, retaining the fork's history and compatible fork-only features. When
-behavior is incompatible, upstream takes precedence. A newer upstream release
-does not change this fork's base until deliberately integrated.
+The current upstream base is commit `f6b68c2515c666d6e576215373118621af8c91e0`,
+the stable `v3.14.0` release. Application manifests remain at 3.14.0. Upstream
+synchronization uses a real merge, retaining the fork's history and compatible
+fork-only features. When behavior is incompatible, upstream takes precedence. A
+newer upstream release does not change this fork's base until deliberately
+integrated.
 
 ## Automatic releases after a main merge
 
@@ -54,14 +54,15 @@ does not change this fork's base until deliberately integrated.
 3. `Automatic fork release` runs on a push to `main`. It selects the exact event
    commit, requires an associated merged PR into this fork's `main`, and
    verifies successful `PR Check` / `Build Status` for the PR head, base and
-   resulting tree. It uses the mandatory reusable browser workflow's recorded
-   merge SHA, not just the PR head SHA. Missing or stale evidence fails closed.
-   Keep the existing strict branch protection and native auto-merge process.
-   Normal merge commits and squash merges are supported when their base and tree
-   match the tested PR merge. Multi-commit rebase merges do not preserve that
-   direct base relationship and fail closed; use merge commits for upstream
-   synchronization rather than weakening verification. Merge-queue-only evidence
-   is not a substitute for the required PR Check evidence in this handler.
+   resulting tree. It uses the mandatory reusable release-check workflow's
+   recorded merge SHA, not just the PR head SHA. Missing or stale evidence fails
+   closed. Keep the existing strict branch protection and native auto-merge
+   process. Normal merge commits and squash merges are supported when their base
+   and tree match the tested PR merge. Multi-commit rebase merges do not
+   preserve that direct base relationship and fail closed; use merge commits for
+   upstream synchronization rather than weakening verification. Merge-queue-only
+   evidence is not a substitute for the required PR Check evidence in this
+   handler.
 4. The handler reads the committed release manifest and creates its exact
    lightweight Git tag. A same-name tag on the same commit is a safe retry; a
    different target fails without moving or deleting anything. The manifest and
@@ -169,8 +170,14 @@ identify fork builds. Existing web update checks still query the upstream update
 service and cannot discover fork revisions. Native updater endpoints, public
 keys, and signing identities also remain upstream's. Automatic signed native
 releases are disabled for fork tags; manual native workflows still require
-appropriate credentials. This policy does not establish a fork-native update
-channel, change signing identity, or change data/storage compatibility.
+appropriate credentials. Because this fork deploys only the Linux Web/Docker
+server, fork PR and cache-warm workflows skip Android/iOS compile checks, Tauri
+native secret-store checks, desktop release cache warming, and macOS/Windows
+legs of `http-client-policy` and `server-secret-store` (keeping full Linux,
+frontend, addon-sandbox, Docker, and release-policy validation; manual
+`workflow_dispatch` runs remain available when needed). This policy does not
+establish a fork-native update channel, change signing identity, or change
+data/storage compatibility.
 
 Architecture impact: only release validation, image publication metadata, and
 maintenance documentation change. Runtime networking, persistence, provider

@@ -201,7 +201,7 @@ fn check_response(value: &Value) -> Result<(), MarketDataError> {
         Some(-12011) => Err(MarketDataError::RateLimited { provider: DATA_SOURCE_FUTU.into() }),
         Some(-12301) => Err(MarketDataError::Timeout { provider: DATA_SOURCE_FUTU.into() }),
         Some(-12006 | -12009 | -12102) => Err(error("Authentication failed: check AppKeyId, private key, signing algorithm, permissions and system time")),
-        Some(-7) => Err(MarketDataError::SymbolNotFound("FUTU symbol unavailable".into())),
+        Some(-7) => Err(MarketDataError::NoDataForRange),
         Some(-8) => Err(native::unsupported(DATA_SOURCE_FUTU)),
         Some(code) => Err(error(&format!("API error {code}"))),
         None => Err(error("Missing ret_code")),
@@ -352,7 +352,7 @@ impl MarketDataProvider for FutuProvider {
             .ok_or_else(|| error("Missing quote_list"))?
             .iter()
             .find(|row| row["code"].as_str() == Some(symbol))
-            .ok_or_else(|| MarketDataError::SymbolNotFound("FUTU symbol unavailable".into()))?;
+            .ok_or(MarketDataError::NoDataForRange)?;
         parse_quote(row, symbol, true, 0)
     }
     async fn get_historical_quotes(

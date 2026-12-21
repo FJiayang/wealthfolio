@@ -44,6 +44,8 @@ use crate::models::{
 };
 use crate::provider::{MarketDataProvider, ProviderCapabilities, RateLimit};
 use crate::registry::{RateLimitConfig, RateLimiter};
+use crate::request_recorder::RecordedRequest;
+use std::sync::Arc;
 
 const PROVIDER_ID: &str = "MOEX";
 const MIC: &str = "MISX";
@@ -558,6 +560,7 @@ fn currency_hint(context: &QuoteContext) -> Option<String> {
 pub struct MoexProvider {
     client: Client,
     request_limiter: RateLimiter,
+    request_recorder: Arc<dyn crate::RequestRecorder>,
 }
 
 impl Default for MoexProvider {
@@ -567,6 +570,11 @@ impl Default for MoexProvider {
 }
 
 impl MoexProvider {
+    pub fn with_request_recorder(mut self, recorder: Arc<dyn crate::RequestRecorder>) -> Self {
+        self.request_recorder = recorder;
+        self
+    }
+
     pub fn new() -> Self {
         let client = crate::provider::http_client_builder()
             .build()
@@ -584,26 +592,36 @@ impl MoexProvider {
         Self {
             client,
             request_limiter,
+            request_recorder: Arc::new(crate::NoopRequestRecorder),
         }
     }
 
-    async fn get_json(&self, path_and_query: &str) -> Result<IssResponse, MarketDataError> {
+    async fn get_json(
+        &self,
+        path_and_query: &str,
+        context: crate::RequestContext,
+    ) -> Result<IssResponse, MarketDataError> {
         let provider_id: ProviderId = Cow::Borrowed(PROVIDER_ID);
         self.request_limiter.acquire(&provider_id).await;
         let url = format!("{}/{}", BASE_URL, path_and_query);
         debug!("MOEX GET {}", url);
-        let response = self.client.get(&url).send().await.map_err(|e| {
-            if e.is_timeout() {
-                MarketDataError::Timeout {
-                    provider: PROVIDER_ID.to_string(),
+        let response = self
+            .client
+            .get(&url)
+            .send_recorded(self.id(), self.request_recorder.as_ref(), &context)
+            .await
+            .map_err(|e| {
+                if e.is_timeout() {
+                    MarketDataError::Timeout {
+                        provider: PROVIDER_ID.to_string(),
+                    }
+                } else {
+                    MarketDataError::ProviderError {
+                        provider: PROVIDER_ID.to_string(),
+                        message: format!("HTTP request failed: {}", e),
+                    }
                 }
-            } else {
-                MarketDataError::ProviderError {
-                    provider: PROVIDER_ID.to_string(),
-                    message: format!("HTTP request failed: {}", e),
-                }
-            }
-        })?;
+            })?;
         if response.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
             return Err(MarketDataError::RateLimited {
                 provider: PROVIDER_ID.to_string(),
@@ -667,13 +685,20 @@ impl MarketDataProvider for MoexProvider {
     ) -> Result<Quote, MarketDataError> {
         let secid = secid_from_instrument(&instrument)?;
         let response = self
-            .get_json(&format!(
-                "engines/stock/markets/shares/securities/{}.json?iss.meta=off\
-                 &iss.only=securities,marketdata\
-                 &securities.columns=SECID,BOARDID,PREVPRICE,PREVDATE,CURRENCYID\
-                 &marketdata.columns=SECID,BOARDID,LAST,LCURRENTPRICE,OPEN,HIGH,LOW,VOLTODAY,SYSTIME",
-                encode(&secid)
-            ))
+            .get_json(
+                &format!(
+                    "engines/stock/markets/shares/securities/{}.json?iss.meta=off\
+                     &iss.only=securities,marketdata\
+                     &securities.columns=SECID,BOARDID,PREVPRICE,PREVDATE,CURRENCYID\
+                     &marketdata.columns=SECID,BOARDID,LAST,LCURRENTPRICE,OPEN,HIGH,LOW,VOLTODAY,SYSTIME",
+                    encode(&secid)
+                ),
+                crate::RequestContext::http(
+                    "latest_quote",
+                    vec![secid.clone()],
+                    serde_json::json!({"secid": secid}),
+                ),
+            )
             .await?;
         let empty = IssTable::default();
         let securities = table(&response, "securities").unwrap_or(&empty);
@@ -697,11 +722,18 @@ impl MarketDataProvider for MoexProvider {
         }
 
         let boards_response = self
-            .get_json(&format!(
-                "securities/{}.json?iss.meta=off&iss.only=boards\
-                 &boards.columns=boardid,market,engine,history_from,history_till",
-                encode(&secid)
-            ))
+            .get_json(
+                &format!(
+                    "securities/{}.json?iss.meta=off&iss.only=boards\
+                     &boards.columns=boardid,market,engine,history_from,history_till",
+                    encode(&secid)
+                ),
+                crate::RequestContext::http(
+                    "history_boards",
+                    vec![secid.clone()],
+                    serde_json::json!({"secid": secid}),
+                ),
+            )
             .await?;
         let empty = IssTable::default();
         let board_table = table(&boards_response, "boards").unwrap_or(&empty);
@@ -722,16 +754,23 @@ impl MarketDataProvider for MoexProvider {
             let mut start_offset = 0_i64;
             for _ in 0..MAX_HISTORY_PAGES {
                 let page = self
-                    .get_json(&format!(
-                        "history/engines/stock/markets/shares/boards/{}/securities/{}.json\
-                         ?iss.meta=off&iss.only=history,history.cursor&from={}&till={}&start={}\
-                         &history.columns=BOARDID,TRADEDATE,OPEN,HIGH,LOW,CLOSE,LEGALCLOSEPRICE,VOLUME,CURRENCYID",
-                        encode(&board),
-                        encode(&secid),
-                        from.format("%Y-%m-%d"),
-                        till.format("%Y-%m-%d"),
-                        start_offset
-                    ))
+                    .get_json(
+                        &format!(
+                            "history/engines/stock/markets/shares/boards/{}/securities/{}.json\
+                             ?iss.meta=off&iss.only=history,history.cursor&from={}&till={}&start={}\
+                             &history.columns=BOARDID,TRADEDATE,OPEN,HIGH,LOW,CLOSE,LEGALCLOSEPRICE,VOLUME,CURRENCYID",
+                            encode(&board),
+                            encode(&secid),
+                            from.format("%Y-%m-%d"),
+                            till.format("%Y-%m-%d"),
+                            start_offset
+                        ),
+                        crate::RequestContext::http(
+                            "historical_quotes",
+                            vec![secid.clone()],
+                            serde_json::json!({"secid": secid, "board": board, "start": start_offset}),
+                        ),
+                    )
                     .await?;
                 if let Some(history) = table(&page, "history") {
                     merge_history_rows(history.rows(), hint.as_deref(), &mut merged);
@@ -752,11 +791,14 @@ impl MarketDataProvider for MoexProvider {
             return Ok(Vec::new());
         }
         let response = self
-            .get_json(&format!(
-                "securities.json?iss.meta=off&q={}&engine=stock&market=shares&limit=20\
-                 &securities.columns=secid,shortname,name,isin,is_traded,type,primary_boardid",
-                encode(query)
-            ))
+            .get_json(
+                &format!(
+                    "securities.json?iss.meta=off&q={}&engine=stock&market=shares&limit=20\
+                     &securities.columns=secid,shortname,name,isin,is_traded,type,primary_boardid",
+                    encode(query)
+                ),
+                crate::RequestContext::http("search", vec![], serde_json::json!({"q": query})),
+            )
             .await?;
         Ok(table(&response, "securities")
             .map(|securities| search_results_from_table(securities, query))
@@ -772,10 +814,17 @@ impl MarketDataProvider for MoexProvider {
     ) -> Result<Vec<SplitEvent>, MarketDataError> {
         let secid = secid_from_instrument(&instrument)?;
         let response = self
-            .get_json(&format!(
-                "statistics/engines/stock/splits/{}.json?iss.meta=off&iss.only=splits",
-                encode(&secid)
-            ))
+            .get_json(
+                &format!(
+                    "statistics/engines/stock/splits/{}.json?iss.meta=off&iss.only=splits",
+                    encode(&secid)
+                ),
+                crate::RequestContext::http(
+                    "splits",
+                    vec![secid.clone()],
+                    serde_json::json!({"secid": secid}),
+                ),
+            )
             .await?;
         Ok(table(&response, "splits")
             .map(|splits| split_events(splits, &secid, start.date_naive(), end.date_naive()))
@@ -790,11 +839,18 @@ impl MarketDataProvider for MoexProvider {
             .unwrap_or(symbol);
         let secid = normalize_secid(bare)?;
         let response = self
-            .get_json(&format!(
-                "securities/{}.json?iss.meta=off&iss.only=description,boards\
-                 &description.columns=name,value&boards.columns=boardid,market,engine,is_primary,currencyid",
-                encode(&secid)
-            ))
+            .get_json(
+                &format!(
+                    "securities/{}.json?iss.meta=off&iss.only=description,boards\
+                     &description.columns=name,value&boards.columns=boardid,market,engine,is_primary,currencyid",
+                    encode(&secid)
+                ),
+                crate::RequestContext::http(
+                    "profile",
+                    vec![secid.clone()],
+                    serde_json::json!({"secid": secid}),
+                ),
+            )
             .await?;
         let mut profile = table(&response, "description")
             .and_then(profile_from_description)
@@ -804,10 +860,19 @@ impl MarketDataProvider for MoexProvider {
                 .min_by_key(|(rank, row)| (row.int("is_primary") != Some(1), *rank))
                 .map(|(_, row)| iss_currency(row.text("currencyid")));
         }
-        let market = self.get_json(&format!(
-            "engines/stock/markets/shares/securities/{}.json?iss.meta=off&iss.only=marketdata&marketdata.columns=BOARDID,ISSUECAPITALIZATION",
-            encode(&secid)
-        )).await;
+        let market = self
+            .get_json(
+                &format!(
+                    "engines/stock/markets/shares/securities/{}.json?iss.meta=off&iss.only=marketdata&marketdata.columns=BOARDID,ISSUECAPITALIZATION",
+                    encode(&secid)
+                ),
+                crate::RequestContext::http(
+                    "profile_market_cap",
+                    vec![secid.clone()],
+                    serde_json::json!({"secid": secid}),
+                ),
+            )
+            .await;
         // Optional enrichment must not discard the security's identity on failure.
         if let Ok(market) = market {
             profile.market_cap = table(&market, "marketdata").and_then(|rows| {
