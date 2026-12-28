@@ -1026,6 +1026,7 @@ impl AlphaVantageProvider {
                 Some(DividendEvent {
                     amount,
                     date: timestamp.timestamp(),
+                    currency: None,
                 })
             })
             .collect();
