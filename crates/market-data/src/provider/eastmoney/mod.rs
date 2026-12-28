@@ -705,6 +705,7 @@ impl MarketDataProvider for EastmoneyProvider {
                         amount: amount
                             .to_f64()
                             .ok_or_else(|| invalid("Dividend amount overflow"))?,
+                        currency: None,
                     })
                 })
                 .collect()
