@@ -17,11 +17,11 @@ Git tag alone does not establish Docker image availability.
 - Merge
   [upstream v3.14.1](https://github.com/wealthfolio/wealthfolio/releases/tag/v3.14.1),
   including activity type editing and account group ordering.
-- Align benchmark openings on closed market days with the last positive close
-  in the same currency within the prior ten days. Benchmark comparisons read
-  saved quotes and report incomplete local coverage.
-- Use the upstream staged quote updates and dividend currency handling with
-  the fork's daily schedule, provider diagnostics, and FX history backfill.
+- Align benchmark openings on closed market days with the last positive close in
+  the same currency within the prior ten days. Benchmark comparisons read saved
+  quotes and report incomplete local coverage.
+- Use the upstream staged quote updates and dividend currency handling with the
+  fork's daily schedule, provider diagnostics, and FX history backfill.
 - Retain the investment and spending add-on import slots. Dividend results can
   now include a currency.
 
